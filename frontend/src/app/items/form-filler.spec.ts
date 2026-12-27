@@ -46,7 +46,7 @@ describe('FormFiller', () => {
   it('explains a failure of AI', async () => {
     const { element } = await render({ status: 'FAILED', failureReason: 'UNAVAILABLE' });
 
-    expect(element.querySelector('[role=alert]')!.textContent).toContain('wtyczka Claude');
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('Claude Code zalogowany');
   });
 
   it('warns about a form with old data', async () => {
