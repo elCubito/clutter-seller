@@ -235,6 +235,15 @@ public class Item {
 		changeListing(marketplace, now, listing -> listing.resume(url, now));
 	}
 
+	/**
+	 * Corrects the link of an active listing.
+	 * @throws InvalidListingUrlException when the link does not belong to the marketplace
+	 * @throws IllegalListingOperationException when the listing is not active
+	 */
+	public void changeListingUrl(Marketplace marketplace, String url, Instant now) {
+		changeListing(marketplace, now, listing -> listing.changeUrl(url));
+	}
+
 	private void requireNotSold() {
 		if (status == ItemStatus.SOLD) {
 			throw new IllegalListingOperationException("The item is already sold");

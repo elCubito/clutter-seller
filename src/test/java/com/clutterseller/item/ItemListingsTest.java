@@ -61,12 +61,13 @@ class ItemListingsTest {
 			"sell", item -> item.recordSale(OLX, BigDecimal.TEN, T2),
 			"close", item -> item.closeListing(OLX, CloseReason.EXPIRED, T2),
 			"resume", item -> item.resumeListing(OLX, OLX_URL_2, T2),
-			"undoSale", item -> item.undoSale(OLX, T2));
+			"undoSale", item -> item.undoSale(OLX, T2),
+			"changeUrl", item -> item.changeListingUrl(OLX, OLX_URL_2, T2));
 
 	/** Expected table, written out independently of the implementation. */
 	private static final Map<String, Set<String>> ALLOWED = Map.of(
 			"PENDING", Set.of("publish"),
-			"ACTIVE", Set.of("sell", "close"),
+			"ACTIVE", Set.of("sell", "close", "changeUrl"),
 			"EXPIRED", Set.of("resume"),
 			"WITHDRAWN", Set.of("resume"),
 			"SOLD", Set.of("undoSale"));
