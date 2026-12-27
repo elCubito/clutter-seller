@@ -19,6 +19,14 @@ export const MARKETPLACES: readonly Marketplace[] = ['OLX', 'VINTED'];
 
 export const MARKETPLACE_LABELS: Record<Marketplace, string> = { OLX: 'OLX', VINTED: 'Vinted' };
 
+export const FORM_FAILURES: Record<FailureReason, string> = {
+  INVALID_OUTPUT: 'AI nie dokończyło formularza. Sprawdź kartę w Chrome albo spróbuj ponownie.',
+  TIMEOUT: 'Wypełnianie trwało za długo. Sprawdź kartę w Chrome albo spróbuj ponownie.',
+  RATE_LIMITED: 'Wyczerpany limit subskrypcji Claude. Spróbuj ponownie za jakiś czas.',
+  UNAVAILABLE:
+    'Nie można połączyć się z Chrome. Sprawdź, czy przeglądarka jest otwarta, a wtyczka Claude włączona i zalogowana.',
+};
+
 export const AI_FAILURES: Record<FailureReason, string> = {
   INVALID_OUTPUT: 'AI nie przygotowało poprawnej odpowiedzi. Spróbuj ponownie.',
   TIMEOUT: 'AI nie zdążyło odpowiedzieć. Spróbuj ponownie.',

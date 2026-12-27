@@ -18,6 +18,13 @@ const LINK_REASONS: Record<string, string> = {
   DUPLICATE_URL: 'Ten link jest już przypisany do innego ogłoszenia.',
 };
 
+const FORM_REASONS: Record<string, string> = {
+  FORMS_UNSUPPORTED: 'Tego formularza aplikacja nie potrafi wypełnić.',
+  FORMS_BUSY: 'Teraz wypełnia się inny formularz. Poczekaj, aż skończy.',
+  TEXT_TOO_SHORT:
+    'Tytuł lub opis jest za krótki dla tego serwisu (OLX wymaga 16 znaków tytułu i 40 opisu). Popraw opis i zatwierdź ponownie.',
+};
+
 /** Turns a failed request into a message for the user. */
 export function errorMessage(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
@@ -29,7 +36,8 @@ export function errorMessage(error: unknown): string {
     const which = problem.photoIndex == null ? 'Zdjęcie' : `Zdjęcie nr ${problem.photoIndex + 1}`;
     return `${which} ${photoReason}.`;
   }
-  const linkReason = problem.reason && LINK_REASONS[problem.reason];
+  const linkReason =
+    problem.reason && (LINK_REASONS[problem.reason] ?? FORM_REASONS[problem.reason]);
   if (linkReason) {
     return linkReason;
   }

@@ -2,11 +2,12 @@ import { DatePipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { Listing, Marketplace } from '../core/items-api';
 import { MARKETPLACE_LABELS } from '../core/labels';
+import { FormFiller } from './form-filler';
 
 /** Where an approved item is listed and where it still waits. */
 @Component({
   selector: 'app-listings-panel',
-  imports: [DatePipe],
+  imports: [DatePipe, FormFiller],
   template: `
     <section class="card stack">
       <h2>Ogłoszenia</h2>
@@ -34,6 +35,7 @@ import { MARKETPLACE_LABELS } from '../core/labels';
             }
           </div>
           @if (listing.status === 'PENDING') {
+            <app-form-filler [itemId]="itemId()" [marketplace]="listing.marketplace" />
             <form
               class="row"
               (submit)="
@@ -69,6 +71,7 @@ import { MARKETPLACE_LABELS } from '../core/labels';
   `,
 })
 export class ListingsPanel {
+  readonly itemId = input.required<string>();
   readonly listings = input.required<Listing[]>();
   readonly busy = input(false);
   readonly published = output<{ marketplace: Marketplace; url: string }>();

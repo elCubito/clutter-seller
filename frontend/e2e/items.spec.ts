@@ -23,7 +23,9 @@ test('adds an item from photos, reorders them and deletes the item', async ({ pa
 
   // Shows up by itself, without a reload.
   await expect(page.getByRole('heading', { name: 'Kurtka zimowa Zara M' })).toBeVisible();
-  await expect(page.getByLabel('Opis')).toHaveValue('Ciepła kurtka na zimę.\nMała plamka na rękawie.');
+  await expect(page.getByLabel('Opis')).toHaveValue(
+    'Ciepła kurtka na zimę.\nMała plamka na rękawie.',
+  );
   await expect(page.getByText(`Twoja notatka: ${note}`)).toBeVisible();
   await expect(page.getByText('Sugerowana cena: 70 zł')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Zara kurtka' })).toBeVisible();

@@ -6,14 +6,22 @@ Prywatna aplikacja (jeden użytkownik, bez kont) do szybkiego wystawiania używa
 2. AI (Claude przez moją subskrypcję, z możliwością dodania innych LLM) generuje tytuł, opis, stan, sugestie kategorii i atrybutów, rozmiar paczki.
 3. AI wyszukuje w sieci podobne oferty; aplikacja liczy statystyki cen i sugeruje cenę.
 4. Na PC przeglądam szkic, poprawiam, wybieram serwisy (OLX / Vinted) i zatwierdzam.
-5. Publikacja na OLX i Vinted przez **własne rozszerzenie Chrome**:
-   - sam otwieram formularz "Dodaj ogłoszenie" na OLX lub Vinted,
-   - w rozszerzeniu wybieram przedmiot i klikam "Przenieś dane",
-   - rozszerzenie wypełnia pola i dodaje zdjęcia,
-   - sprawdzam i **sam** klikam "Opublikuj".
+5. Publikacja na OLX (później Vinted) przez **Claude w Chrome**, uruchamianego przez aplikację:
+   - w aplikacji klikam "Wystaw na OLX",
+   - Claude Code w tle otwiera w moim Chrome formularz, wypełnia pola i dodaje zdjęcia,
+   - sprawdzam i **sam** klikam "Dodaj ogłoszenie".
+   Własne rozszerzenie (`extension/`) zostaje w repo nierozwijane, dopóki to rozwiązanie nie sprawdzi się na obu serwisach.
 6. W "Moich ogłoszeniach" śledzę, co jest wystawione, sprzedane i co trzeba jeszcze zamknąć.
 
 Liczy się wyłącznie działająca aplikacja. Testy mają pilnować, że wszystko działa.
+
+## Granice wypełniania przez Claude w Chrome (WAŻNE, nie łamać)
+- Tylko na wyraźne polecenie właściciela (kliknięcie "Wystaw na…"), jeden formularz naraz, tylko strona dodawania ogłoszenia, w nowej karcie. Bez harmonogramów i automatycznych ponowień.
+- **Nigdy nie publikuje**, nie płaci i nie promuje. Z przycisków przechodzących dalej wolno kliknąć tylko "Dalej" po tytule na OLX.
+- Nie loguje się, nie rozwiązuje CAPTCHA, nie zmienia danych kontaktowych, lokalizacji ani wysyłki. Nie czyta cudzych ogłoszeń i wiadomości.
+- Dostaje tylko narzędzia z `ClaudeCodeRunner.BROWSER_TOOLS` i katalog ze zdjęciami przedmiotu: bez Bash, zapisu, uruchamiania skryptów na stronie i podglądu ruchu sieciowego.
+- Zakaz publikowania to polecenie w prompcie, nie blokada techniczna; dlatego zmiany w `prompts/form-*.md` sprawdzaj na lokalnej atrapie formularza.
+- Działa tylko tam, gdzie aplikacja działa na komputerze z Chrome i zalogowanym Claude Code (token z `setup-token` nie wystarcza). Na NAS-ie wyłączone (`CLUTTER_FORMS_ENABLED=false`).
 
 ## Granice rozszerzenia (WAŻNE, nie łamać)
 - Działa **wyłącznie** po kliknięciu użytkownika, na aktywnej karcie. Bez działań w tle, bez automatycznego otwierania stron.
@@ -37,7 +45,7 @@ Liczy się wyłącznie działająca aplikacja. Testy mają pilnować, że wszyst
 - Nowe funkcje prowadź workflow **feature-dev**. Na jego punktach kontrolnych czekaj na właściciela tylko w przypadkach z "Trybu pracy".
 - Przed otwarciem PR uruchom przegląd **pr-review-toolkit** i popraw istotne uwagi. Uwagi **security-guidance** są blokujące.
 - Testy E2E: `@playwright/test` w repo, dla Angulara i dla rozszerzenia (Chromium z załadowanym rozpakowanym rozszerzeniem, strony z fixture'ów).
-- Narzędzi przeglądarkowych (Playwright, Chrome) **nigdy** nie używaj na prawdziwych OLX/Vinted.
+- Podczas programowania i testów narzędzi przeglądarkowych (Playwright, Chrome) **nigdy** nie używaj na prawdziwych OLX/Vinted. Jedyny wyjątek to funkcja "Wystaw na…" uruchomiona przez właściciela.
 - Inspekcje IntelliJ przez MCP **idea**, jeśli jest dostępny.
 
 ## Układ repozytorium
@@ -108,6 +116,10 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
   - `attributes` jako `Map<String, String>` z etykietami jak w formularzach ("Marka", "Rozmiar", "Kolor"),
   - sugestie kategorii per serwis: jedna główna ścieżka `List<String>` segmentów + opcjonalne alternatywy; zawsze tylko podpowiedź do edycji, bez walidacji.
 - Zadania w kolejce, jedno naraz (limity subskrypcji).
+- Port `FormFiller` (Claude w Chrome) używany przez moduł `form`.
+
+### `form`
+- Wypełnianie formularza serwisu na żądanie z UI, jedno naraz, poza kolejką AI (właściciel czeka przy przeglądarce). Stan tylko w pamięci. Status `Listing` się nie zmienia: "oznacz jako wystawione" robi właściciel.
 
 ### `pricing`
 - AI zwraca listę znalezionych ofert; statystyki (liczba, min, max, średnia, mediana, kwartyle) liczy **Java**. Sugerowana cena to osobne pole.

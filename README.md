@@ -7,16 +7,16 @@ A private, single-user app for quickly listing used items for sale.
    and package size.
 3. AI searches the web for similar offers; the app computes price statistics and suggests a price.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
-5. A Chrome extension fills in the "add listing" form on the open OLX/Vinted page. A human always clicks "Publish".
+5. One click makes Claude fill in the "add listing" form of OLX in your Chrome. A human always clicks "Publish".
 6. "Moje ogłoszenia" shows what is listed, what has been sold and what still has to be closed on the other service.
 
-> **Status:** everything above works, with one gap: the extension has not been checked against the real forms of OLX and
-> Vinted. Their labels, length limits and names of conditions and parcels are assumptions until the forms are saved as
-> described in [docs/FORM-FIXTURES.md](docs/FORM-FIXTURES.md). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** filling in the form works for OLX. Vinted has to be filled in by hand for now. The older extension in
+> `extension/` does not recognize the current form of OLX and is not developed any more. See
+> [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Installing
 
-There are two parts: the app, which runs on a NAS or a PC, and the extension in Chrome.
+Run the app on the PC where you use Chrome: only there can it fill in the forms. On a NAS everything else works.
 
 ### The app on a Synology NAS
 
@@ -24,7 +24,7 @@ Follow [docs/DEPLOY-SYNOLOGY.md](docs/DEPLOY-SYNOLOGY.md). It also covers updati
 
 ### The app on a PC
 
-Good for trying it out. You need JDK 25+, Docker and [Claude Code](https://code.claude.com/docs/en/setup) 2.1.259 or
+You need JDK 25+, Docker and [Claude Code](https://code.claude.com/docs/en/setup) 2.1.259 or
 newer, logged in with `claude`.
 
 ```sh
@@ -35,7 +35,18 @@ cp .env.example .env   # then set CLUTTER_PASSWORD; the app does not start witho
 PostgreSQL starts by itself from `compose.yaml`. Open <http://localhost:8080> and log in with the user and password from
 `.env`. Photos are stored in `./data/photos`.
 
-### The extension
+On Windows, this puts an icon on the desktop that starts everything, including Docker, and opens the app:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\create-shortcut.ps1
+```
+
+### Claude in Chrome
+
+Needed for filling in the forms. Install the [Claude extension](https://claude.ai/chrome), log in with the same account
+as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is not enough), and log in to OLX.
+
+### The older extension (optional)
 
 Build it (Node.js 24):
 
@@ -58,16 +69,15 @@ Install it in Chrome:
 - **Phone:** **+ Nowy**, take photos, add a note about things a photo does not show (size, defects), send. The first
   photo is the main one.
 - **PC:** open the item, correct the description and the price, choose the services, **Zatwierdź do wystawienia**.
-- **Listing:** open the "add listing" form on OLX or Vinted, click the icon of the extension, choose the item and
-  **Przenieś dane**. The popup lists what it could not fill in, with buttons for copying. Fields that depend on the
-  category appear after you pick one: click **Przenieś dane** again then, and only the missing fields are filled in.
-  Check everything and publish yourself.
-- **After publishing:** open the new listing, click the icon and **Oznacz jako wystawione**.
+- **Listing on OLX:** click **Wystaw na OLX** in the item. A new tab opens in Chrome and the form fills in, which takes
+  1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish yourself. The app lists what
+  needs your attention.
+- **After publishing:** paste the link in the item and click **Oznacz jako wystawione**.
 - **After a sale:** click **Sprzedane** in "Moje ogłoszenia". If the item is also listed on the other service, it moves to
   "Do zamknięcia", as a reminder to end that listing.
 
-The extension acts only after your click, never submits a form and never reads the services. All statuses are changed
-by hand.
+Claude opens the form only after your click and is told never to publish, pay or change your contact details. It sees the
+whole page of the form, including your name and phone number. All statuses are changed by hand.
 
 ## Updating
 
@@ -156,6 +166,7 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `POST`, `DELETE` | `/api/items/{id}/approval` | Approve for `{"marketplaces": ["OLX", "VINTED"]}`; take back for editing |
 | `POST` | `/api/items/{id}/listings/{marketplace}/publication` | Published: `{"url"}` |
 | `PUT` | `…/url` | Correct the link: `{"url"}` |
+| `GET`, `POST` | `…/form` | State of filling in the form in Chrome; start it (`OLX` only) |
 | `POST`, `DELETE` | `…/sale` | Sold: `{"price"}` (optional); undo |
 | `POST` | `…/closure`, `…/resumption` | Closed: `{"reason": "EXPIRED"}` or `"WITHDRAWN"`; listed again: `{"url"}` |
 | `GET` | `/api/listings` | "Moje ogłoszenia": `view`, `marketplace`, `title` |

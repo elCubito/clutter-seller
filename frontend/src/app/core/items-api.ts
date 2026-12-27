@@ -122,6 +122,15 @@ export interface PriceDetails {
   offers: Offer[];
 }
 
+/** State of filling in the form of a marketplace in Chrome. */
+export interface FormFilling {
+  supported: boolean;
+  /** Null when it has not been tried yet. */
+  status: 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | null;
+  failureReason: FailureReason | null;
+  toCheck: string[];
+}
+
 const ITEMS = '/api/items';
 
 export const photoUrl = (itemId: string, photoId: string) => `${ITEMS}/${itemId}/photos/${photoId}`;
@@ -189,6 +198,16 @@ export class ItemsApi {
   /** Records that the user has published the item. */
   publish(id: string, marketplace: Marketplace, url: string): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/publication`, { url });
+  }
+
+  /** Call in an injection context. */
+  formFilling(id: () => string, marketplace: () => Marketplace) {
+    return httpResource<FormFilling>(() => `${ITEMS}/${id()}/listings/${marketplace()}/form`);
+  }
+
+  /** Starts filling in the form in Chrome on the computer where the server runs. */
+  fillForm(id: string, marketplace: Marketplace): Observable<void> {
+    return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/form`, null);
   }
 
   delete(id: string): Observable<void> {
