@@ -9,6 +9,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 
 import com.clutterseller.TestcontainersConfiguration;
 import com.clutterseller.photo.TestImages;
@@ -42,6 +43,16 @@ class PhotoUploadHttpIntegrationTest {
 	}
 
 	@Test
+	void acceptsSeveralPhotosOfUsualPhoneSize() throws Exception {
+		// Over Spring's default limits of 1 MB per file and 10 MB per request; padding after the image is ignored.
+		byte[] photo = Arrays.copyOf(TestImages.jpeg(1000, 500), 5 * MEGABYTE);
+
+		HttpResponse<String> response = post("", photo, photo, photo);
+
+		assertThat(response.statusCode()).isEqualTo(201);
+	}
+
+	@Test
 	void tooLargeFileGetsResponseInsteadOfBrokenConnection() throws Exception {
 		// Over the 15 MB limit per file, below the 100 MB limit per request.
 		HttpResponse<String> response = post("", new byte[40 * MEGABYTE]);
@@ -57,12 +68,15 @@ class PhotoUploadHttpIntegrationTest {
 		assertThat(response.statusCode()).isEqualTo(413);
 	}
 
-	private HttpResponse<String> post(String note, byte[] photo) throws Exception {
-		ByteArrayOutputStream body = new ByteArrayOutputStream(photo.length + 1024);
-		body.writeBytes(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\n" + note
-				+ "\r\n--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"photos\"; filename=\"a.jpg\"\r\n"
-				+ "Content-Type: image/jpeg\r\n\r\n").getBytes(StandardCharsets.UTF_8));
-		body.writeBytes(photo);
+	private HttpResponse<String> post(String note, byte[]... photos) throws Exception {
+		ByteArrayOutputStream body = new ByteArrayOutputStream();
+		body.writeBytes(("--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"note\"\r\n\r\n" + note)
+				.getBytes(StandardCharsets.UTF_8));
+		for (byte[] photo : photos) {
+			body.writeBytes(("\r\n--" + BOUNDARY + "\r\nContent-Disposition: form-data; name=\"photos\"; "
+					+ "filename=\"a.jpg\"\r\nContent-Type: image/jpeg\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+			body.writeBytes(photo);
+		}
 		body.writeBytes(("\r\n--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8));
 
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/items"))

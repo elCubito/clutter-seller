@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import javax.imageio.ImageIO;
@@ -78,10 +79,11 @@ class ItemApiIntegrationTest {
 
 	@Test
 	void storedPhotoIsUprightAndHasNoGps() throws Exception {
-		MvcTestResult created = create(null, TestImages.jpegWithExif(100, 50, 6));
+		MvcTestResult created = create(null, TestImages.jpegWithExif(1000, 500, 6));
 		String photoUri = "/api/items/" + read(created, "$.id") + "/photos/" + read(created, "$.photos[0].id");
 
-		for (String uri : List.of(photoUri, photoUri + "/thumbnail")) {
+		Map<String, Integer> expectedWidths = Map.of(photoUri, 500, photoUri + "/thumbnail", 200);
+		for (String uri : expectedWidths.keySet()) {
 			MvcTestResult file = mvc.get().uri(uri).exchange();
 
 			assertThat(file).hasStatusOk().hasContentType(MediaType.IMAGE_JPEG);
@@ -90,8 +92,8 @@ class ItemApiIntegrationTest {
 			assertThat(ImageMetadataReader.readMetadata(new ByteArrayInputStream(content))
 					.getFirstDirectoryOfType(GpsDirectory.class)).isNull();
 			BufferedImage image = ImageIO.read(new ByteArrayInputStream(content));
-			assertThat(image.getWidth()).isEqualTo(50);
-			assertThat(image.getHeight()).isEqualTo(100);
+			assertThat(image.getWidth()).isEqualTo(expectedWidths.get(uri));
+			assertThat(image.getHeight()).isEqualTo(2 * expectedWidths.get(uri));
 		}
 	}
 
@@ -114,6 +116,8 @@ class ItemApiIntegrationTest {
 
 		assertThat(result).hasStatus(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
 				.hasContentType(MediaType.APPLICATION_PROBLEM_JSON);
+		assertThat(result).bodyJson().extractingPath("$.reason").isEqualTo("UNSUPPORTED_FORMAT");
+		assertThat(result).bodyJson().extractingPath("$.photoIndex").isEqualTo(1);
 		assertThat(countItems()).isEqualTo(before);
 	}
 
@@ -137,12 +141,14 @@ class ItemApiIntegrationTest {
 		MvcTestResult created = create(null, TestImages.jpeg(10, 10), TestImages.jpeg(11, 10), TestImages.jpeg(12, 10));
 		String id = read(created, "$.id");
 		List<String> photoIds = read(created, "$.photos[*].id");
-		List<String> newOrder = List.of(photoIds.get(1), photoIds.get(0), photoIds.get(2));
+		List<String> newOrder = List.of(photoIds.get(1), photoIds.get(2), photoIds.get(0));
 
 		assertThat(reorder(id, newOrder)).hasStatus(HttpStatus.NO_CONTENT);
 
 		assertThat(mvc.get().uri("/api/items/{id}", id)).bodyJson().extractingPath("$.photos[*].id").asArray()
 				.containsExactlyElementsOf(newOrder);
+		assertThat(mvc.get().uri("/api/items")).bodyJson()
+				.extractingPath("$[?(@.id == '" + id + "')].mainPhotoId").asArray().containsExactly(newOrder.getFirst());
 	}
 
 	@Test

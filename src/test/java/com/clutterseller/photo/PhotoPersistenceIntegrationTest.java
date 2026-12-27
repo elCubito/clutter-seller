@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 // No @Transactional on the test: the deferred unique constraint is only checked on commit,
@@ -72,6 +73,18 @@ class PhotoPersistenceIntegrationTest {
 		assertThatThrownBy(() -> photos.save(photo(0)))
 				.rootCause()
 				.hasMessageContaining("photo_item_position_uk");
+	}
+
+	@Test
+	void rejectsChangeBasedOnStalePhoto() {
+		UUID id = photos.save(photo(0)).getId();
+		Photo mine = photos.findById(id).orElseThrow();
+		Photo stale = photos.findById(id).orElseThrow();
+		mine.moveTo(1);
+		photos.save(mine);
+		stale.moveTo(2);
+
+		assertThatThrownBy(() -> photos.save(stale)).isInstanceOf(OptimisticLockingFailureException.class);
 	}
 
 	@Test

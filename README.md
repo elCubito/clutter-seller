@@ -56,7 +56,8 @@ Uploaded photos are stored in `./data/photos` (setting `clutter.photos.storage-d
 | `PUT` | `/api/items/{id}/photos/order` | Reorder photos: `{"photoIds": [...]}`, the first one is the main photo |
 | `GET` | `/api/items/{id}/photos/{photoId}` | Photo file; append `/thumbnail` for the preview |
 
-Errors are returned as `application/problem+json` (RFC 9457). Photos are re-encoded on upload, so EXIF data,
+Errors are returned as `application/problem+json` (RFC 9457). When a photo is rejected, `photoIndex`
+(zero-based) and `reason` tell which one and why. Photos are re-encoded on upload, so EXIF data,
 including the GPS position, never reaches the disk.
 
 There is no authentication yet (planned for Stage 2), so do not expose the app outside your own machine.

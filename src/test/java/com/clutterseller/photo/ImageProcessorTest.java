@@ -15,6 +15,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.zip.CRC32;
 
 import javax.imageio.ImageIO;
@@ -27,6 +28,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 class ImageProcessorTest {
 
@@ -141,6 +144,32 @@ class ImageProcessorTest {
 		byte[] headerOnly = Arrays.copyOf(TestImages.encode(TestImages.quarters(20, 20), "png"), 40);
 
 		assertRejected(headerOnly, Reason.UNREADABLE);
+	}
+
+	@ParameterizedTest
+	@ValueSource(doubles = { 0.1, 0.5, 0.95 })
+	void rejectsJpegThatWasCutOff(double part) {
+		// With an embedded complete thumbnail, like in phone photos, whose end marker must not be mistaken.
+		byte[] photo = TestImages.insertSegment(TestImages.jpeg(900, 900), TestImages.thumbnailSegment());
+		assertThat(processor.process(photo).width()).isEqualTo(800);
+
+		assertRejected(Arrays.copyOf(photo, (int) (photo.length * part)), Reason.UNREADABLE);
+	}
+
+	@Test
+	void acceptsJpegWithTrailingData() {
+		// Some phones append a video ("motion photo") after the image.
+		byte[] photo = TestImages.jpeg(100, 50);
+
+		assertThat(processor.process(Arrays.copyOf(photo, photo.length + 5000)).width()).isEqualTo(100);
+	}
+
+	@Test
+	void defaultPixelLimitFits50MegapixelPhones() {
+		var defaults = new Binder(new MapConfigurationPropertySource(Map.of("clutter.photos.storage-dir", "unused")))
+				.bind("clutter.photos", PhotoProperties.class).get();
+
+		assertThat(defaults.maxPixels()).isGreaterThanOrEqualTo(8192 * 6144);
 	}
 
 	@Test

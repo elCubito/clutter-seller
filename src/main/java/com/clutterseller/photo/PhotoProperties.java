@@ -17,7 +17,8 @@ import org.springframework.validation.annotation.Validated;
  * @param maxDimension longer side of a stored photo, in pixels; smaller photos are not enlarged
  * @param thumbnailDimension longer side of a thumbnail, in pixels
  * @param jpegQuality JPEG quality of stored files, 0 to 1
- * @param maxPixels uploads with more pixels are rejected before they are decoded into memory
+ * @param maxPixels uploads with more pixels are rejected before they are decoded into memory; the default fits
+ * "50 megapixel" phone photos, e.g. 8192 x 6144 = 50.3 million pixels
  */
 @Validated
 @ConfigurationProperties("clutter.photos")
@@ -26,6 +27,6 @@ public record PhotoProperties(
 		@Positive @DefaultValue("2560") int maxDimension,
 		@Positive @DefaultValue("400") int thumbnailDimension,
 		@DecimalMin("0.0") @DecimalMax("1.0") @DefaultValue("0.85") float jpegQuality,
-		@Positive @DefaultValue("50000000") long maxPixels) {
+		@Positive @DefaultValue("52000000") long maxPixels) {
 
 }

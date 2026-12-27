@@ -9,6 +9,8 @@ import java.util.UUID;
 
 import com.clutterseller.TestcontainersConfiguration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -56,6 +58,34 @@ class ItemPersistenceIntegrationTest {
 		items.deleteById(id);
 
 		assertThat(countListings(id)).isZero();
+	}
+
+	@ParameterizedTest
+	@EnumSource(FailureReason.class)
+	void savesEveryFailureReasonAndClearsItOnRetry(FailureReason reason) {
+		Item item = new Item(null, NOW);
+		item.transitionTo(ItemStatus.PROCESSING, NOW);
+		item.failGeneration(reason, NOW);
+		UUID id = items.save(item).getId();
+		assertThat(items.findById(id).orElseThrow().getFailureReason()).contains(reason);
+
+		tx.executeWithoutResult(status -> items.findById(id).orElseThrow().transitionTo(ItemStatus.PROCESSING, NOW));
+
+		assertThat(items.findById(id).orElseThrow().getFailureReason()).isEmpty();
+	}
+
+	// Hibernate's schema validation does not look at CHECK constraints.
+	@ParameterizedTest
+	@EnumSource(ItemStatus.class)
+	void databaseAcceptsEveryStatus(ItemStatus status) {
+		String reason = status == ItemStatus.GENERATION_FAILED ? FailureReason.TIMEOUT.name() : null;
+
+		int inserted = jdbc.sql("""
+				INSERT INTO item (id, version, status, failure_reason, created_at, updated_at)
+				VALUES (gen_random_uuid(), 0, ?, ?, now(), now())
+				""").param(status.name()).param(reason).update();
+
+		assertThat(inserted).isEqualTo(1);
 	}
 
 	private long countListings(UUID itemId) {

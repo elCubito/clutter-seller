@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import com.clutterseller.photo.InvalidPhotoException.Reason;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.InputStreamSource;
@@ -27,8 +26,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * Entry point of the photo module: processes uploads and keeps photo files and their metadata consistent.
  *
  * <p>The disk does not take part in database transactions, so files are written before the commit and removed after
- * a rollback, while deletion happens only after the commit. A crash in between can leave orphaned files, but never
- * a photo row without its file.
+ * a rollback, while deletion happens only after the commit. A crash or a lost connection in between can leave
+ * orphaned files, but never a photo row without its file.
  *
  * <p>Methods that change data belong to a larger change of the item, so they require the caller's transaction.
  */
@@ -53,14 +52,20 @@ public class PhotoService {
 	}
 
 	/**
-	 * Processes uploads one after another, so that only one decoded image is in memory at a time.
-	 * This is slow; call it before opening a transaction, so as not to hold a database connection meanwhile.
+	 * Processes uploads one after another.
+	 * This is slow, as the application decodes only one image at a time; call it before opening a transaction, so as not to hold a database connection meanwhile.
 	 * @throws InvalidPhotoException when any of the uploads is not an acceptable photo
 	 */
 	public List<ProcessedPhoto> process(List<? extends InputStreamSource> uploads) {
 		List<ProcessedPhoto> processed = new ArrayList<>(uploads.size());
 		for (InputStreamSource upload : uploads) {
-			processed.add(imageProcessor.process(read(upload)));
+			byte[] content = read(upload);
+			try {
+				processed.add(imageProcessor.process(content));
+			}
+			catch (InvalidPhotoException e) {
+				throw new InvalidPhotoException(processed.size(), e);
+			}
 		}
 		return processed;
 	}
@@ -70,15 +75,21 @@ public class PhotoService {
 			return in.readAllBytes();
 		}
 		catch (IOException e) {
-			throw new InvalidPhotoException(Reason.UNREADABLE, "Uploaded photo cannot be read", e);
+			// The upload was already received in full, so this is a problem on the server, not with the photo.
+			throw new PhotoStorageException("Cannot read a received upload", e);
 		}
 	}
 
 	/**
 	 * Stores the photos of a new item in the given order; the first one becomes the main photo.
+	 * @throws IllegalStateException when the item already has photos
 	 */
 	@Transactional(propagation = Propagation.MANDATORY)
 	public List<PhotoDetails> store(UUID itemId, List<ProcessedPhoto> processedPhotos) {
+		// The cleanup below removes all files of the item, so it must never be registered for existing photos.
+		if (photos.existsByItemId(itemId)) {
+			throw new IllegalStateException("Item " + itemId + " already has photos");
+		}
 		// Registered before the first write, so that a failure halfway through is cleaned up as well.
 		deleteFilesAfterRollback(itemId);
 		Instant now = clock.instant();
@@ -89,7 +100,8 @@ public class PhotoService {
 			stored.add(new Photo(photoId, itemId, stored.size(), processed.image().length, processed.width(),
 					processed.height(), now));
 		}
-		return photos.saveAll(stored).stream().map(PhotoDetails::of).toList();
+		// Flushed now, so that constraint violations surface before the commit, while the files can still be removed.
+		return photos.saveAllAndFlush(stored).stream().map(PhotoDetails::of).toList();
 	}
 
 	/**
@@ -135,9 +147,21 @@ public class PhotoService {
 	public void deleteFilesAfterCommit(UUID itemId) {
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
+			private boolean commitAttempted;
+
 			@Override
-			public void afterCommit() {
-				deleteFilesQuietly(itemId);
+			public void beforeCommit(boolean readOnly) {
+				commitAttempted = true;
+			}
+
+			@Override
+			public void afterCompletion(int status) {
+				if (status == STATUS_COMMITTED) {
+					deleteFilesQuietly(itemId);
+				}
+				else if (commitAttempted) {
+					log.warn("Commit failed while deleting item {}; if the item is gone, its files are orphaned", itemId);
+				}
 			}
 
 		});
@@ -148,18 +172,39 @@ public class PhotoService {
 	 * @throws PhotoNotFoundException when there is no such file
 	 */
 	public Resource load(UUID itemId, UUID photoId, PhotoVariant variant) {
-		return storage.load(itemId, photoId, variant);
+		try {
+			return storage.load(itemId, photoId, variant);
+		}
+		catch (PhotoNotFoundException e) {
+			if (photos.existsByIdAndItemId(photoId, itemId)) {
+				log.error("File {} of photo {} of item {} is missing; is the photo volume mounted?", variant, photoId, itemId);
+			}
+			throw e;
+		}
 	}
 
 	private void deleteFilesAfterRollback(UUID itemId) {
 		TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 
+			private boolean commitAttempted;
+
+			@Override
+			public void beforeCommit(boolean readOnly) {
+				commitAttempted = true;
+			}
+
 			@Override
 			public void afterCompletion(int status) {
-				// Not for STATUS_UNKNOWN: the commit may have succeeded, and orphaned files are the lesser evil.
-				if (status == STATUS_ROLLED_BACK) {
-					deleteFilesQuietly(itemId);
+				if (status == STATUS_COMMITTED) {
+					return;
 				}
+				// When the connection breaks during the commit, Postgres may have committed even though Spring
+				// reports a rollback. Orphaned files are the lesser evil compared to losing the photos.
+				if (commitAttempted) {
+					log.warn("Commit failed while creating item {}; its files were kept and may be orphaned", itemId);
+					return;
+				}
+				deleteFilesQuietly(itemId);
 			}
 
 		});

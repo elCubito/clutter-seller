@@ -10,6 +10,10 @@ interface PhotoRepository extends JpaRepository<Photo, UUID> {
 
 	List<Photo> findByItemIdOrderByPosition(UUID itemId);
 
+	boolean existsByItemId(UUID itemId);
+
+	boolean existsByIdAndItemId(UUID id, UUID itemId);
+
 	List<Photo> findByItemIdInOrderByPosition(Collection<UUID> itemIds);
 
 }

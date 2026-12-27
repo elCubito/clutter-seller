@@ -89,7 +89,7 @@ Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i ko
 ## Etap 10 – Wdrożenie na Synology DS220+
 - NAS: Intel Celeron J4025 (x86-64), 10 GB RAM → obraz `linux/amd64`, budowany w GitHub Actions
 - Dockerfile multi-stage: Angular + backend + Claude Code CLI, użytkownik nie-root; obraz w **prywatnym** GHCR (CLI nie jest open source) lub instalacja CLI przy starcie kontenera
-- `docker-compose.prod.yml`: app + postgres, wolumeny, limity pamięci, restart policy, healthcheck; **port wiązany do adresu LAN NAS-a** (np. `192.168.1.50:8088:8080`), bo Docker omija zaporę DSM
+- `docker-compose.prod.yml`: app + postgres, wolumeny, limity pamięci (heap musi zmieścić jedno zdekodowane zdjęcie 50 Mpx, ok. 200 MB), restart policy, healthcheck; **port wiązany do adresu LAN NAS-a** (np. `192.168.1.50:8088:8080`), bo Docker omija zaporę DSM
 - Stały IP NAS-a (rezerwacja DHCP); adres backendu w ustawieniach rozszerzenia
 - `docs/DEPLOY-SYNOLOGY.md` dla początkującego: Container Manager, projekt z compose, `.env` (token z `claude setup-token`), logowanie do GHCR, aktualizacja, backup (Hyper Backup), opcjonalnie Tailscale
 **Gotowe:** aplikacja działa na NAS-ie; telefon, PC i rozszerzenie łączą się w LAN; z zewnątrz port niedostępny.

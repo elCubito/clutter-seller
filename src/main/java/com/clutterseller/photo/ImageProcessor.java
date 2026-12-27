@@ -9,9 +9,13 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
@@ -26,6 +30,8 @@ import com.clutterseller.photo.InvalidPhotoException.Reason;
 import com.drew.imaging.ImageMetadataReader;
 import com.drew.imaging.ImageProcessingException;
 import com.drew.metadata.exif.ExifIFD0Directory;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
@@ -41,7 +47,12 @@ class ImageProcessor {
 
 	private static final int ORIENTATION_NORMAL = 1;
 
+	private static final Logger log = LoggerFactory.getLogger(ImageProcessor.class);
+
 	private final PhotoProperties properties;
+
+	// A decoded 50-megapixel photo takes about 150 MB, so only one may be processed at a time in the whole app.
+	private final Lock lock = new ReentrantLock(true);
 
 	ImageProcessor(PhotoProperties properties) {
 		this.properties = properties;
@@ -52,10 +63,16 @@ class ImageProcessor {
 	 * @throws InvalidPhotoException when the content is not an acceptable photo
 	 */
 	ProcessedPhoto process(byte[] upload) {
-		BufferedImage scaled = scaleDown(decode(upload), properties.maxDimension());
-		BufferedImage full = applyOrientation(scaled, readOrientation(upload));
-		BufferedImage thumbnail = scaleDown(full, properties.thumbnailDimension());
-		return new ProcessedPhoto(encode(full), encode(thumbnail), full.getWidth(), full.getHeight());
+		lock.lock();
+		try {
+			BufferedImage scaled = scaleDown(decode(upload), properties.maxDimension());
+			BufferedImage full = applyOrientation(scaled, readOrientation(upload));
+			BufferedImage thumbnail = scaleDown(full, properties.thumbnailDimension());
+			return new ProcessedPhoto(encode(full), encode(thumbnail), full.getWidth(), full.getHeight());
+		}
+		finally {
+			lock.unlock();
+		}
 	}
 
 	private BufferedImage decode(byte[] upload) {
@@ -70,7 +87,17 @@ class ImageProcessor {
 					throw new InvalidPhotoException(Reason.TOO_MANY_PIXELS,
 							"Photo has " + pixels + " pixels, the limit is " + properties.maxPixels());
 				}
-				return reader.read(0);
+				List<String> warnings = new ArrayList<>();
+				reader.addIIOReadWarningListener((source, warning) -> warnings.add(warning));
+				BufferedImage image = reader.read(0);
+				if (!warnings.isEmpty()) {
+					// The JPEG reader does not fail on a file that was cut off, it fills the rest with gray.
+					if (isTruncatedJpeg(upload)) {
+						throw new InvalidPhotoException(Reason.UNREADABLE, "Photo file is incomplete");
+					}
+					log.warn("Photo decoded with warnings: {}", warnings);
+				}
+				return image;
 			}
 			finally {
 				reader.dispose();
@@ -83,6 +110,27 @@ class ImageProcessor {
 			// ImageIO readers report some corrupt files with unchecked exceptions.
 			throw new InvalidPhotoException(Reason.UNREADABLE, "Photo cannot be decoded", e);
 		}
+	}
+
+	/**
+	 * Whether the end-of-image marker is missing after the last start-of-scan marker. Neither can occur inside the
+	 * compressed data, and looking only behind the last scan skips the complete thumbnail embedded in EXIF.
+	 */
+	private static boolean isTruncatedJpeg(byte[] file) {
+		if (file[0] != (byte) 0xFF || file[1] != (byte) 0xD8) {
+			return false;
+		}
+		for (int i = file.length - 2; i >= 0; i--) {
+			if (file[i] == (byte) 0xFF) {
+				if (file[i + 1] == (byte) 0xD9) {
+					return false;
+				}
+				if (file[i + 1] == (byte) 0xDA) {
+					return true;
+				}
+			}
+		}
+		return true;
 	}
 
 	/** Recognizes the format by content; the client's file name and Content-Type are not trusted. */
@@ -108,6 +156,7 @@ class ImageProcessor {
 		}
 		catch (ImageProcessingException | IOException e) {
 			// The pixels were decoded fine; broken metadata is no reason to reject the photo.
+			log.info("Photo has unreadable metadata, assuming it is upright", e);
 			return ORIENTATION_NORMAL;
 		}
 	}

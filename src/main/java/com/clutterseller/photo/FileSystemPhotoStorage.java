@@ -3,8 +3,10 @@ package com.clutterseller.photo;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -25,11 +27,11 @@ import org.springframework.core.io.Resource;
  * The root directory is created on first save if it does not exist. Paths are built only from UUIDs, never from
  * client-supplied file names, so they cannot escape the root.
  */
-public class FileSystemPhotoStorage implements PhotoStorage {
+class FileSystemPhotoStorage implements PhotoStorage {
 
 	private final Path root;
 
-	public FileSystemPhotoStorage(Path root) {
+	FileSystemPhotoStorage(Path root) {
 		this.root = Objects.requireNonNull(root);
 	}
 
@@ -48,8 +50,15 @@ public class FileSystemPhotoStorage implements PhotoStorage {
 	@Override
 	public Resource load(UUID itemId, UUID photoId, PhotoVariant variant) {
 		Path file = file(itemId, photoId, variant);
-		if (!Files.isRegularFile(file)) {
+		try {
+			// Unlike Files.exists, tells a missing file from one that cannot be accessed.
+			Files.readAttributes(file, BasicFileAttributes.class);
+		}
+		catch (NoSuchFileException e) {
 			throw new PhotoNotFoundException(itemId, photoId);
+		}
+		catch (IOException e) {
+			throw new PhotoStorageException("Cannot access photo " + photoId + " of item " + itemId, e);
 		}
 		return new FileSystemResource(file);
 	}

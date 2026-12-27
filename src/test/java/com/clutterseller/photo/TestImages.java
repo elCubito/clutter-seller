@@ -61,7 +61,17 @@ public final class TestImages {
 				.array());
 	}
 
-	private static byte[] insertSegment(byte[] jpeg, byte[] segment) {
+	/** An application segment that holds a complete small JPEG. */
+	static byte[] thumbnailSegment() {
+		byte[] thumbnail = jpeg(16, 16);
+		return ByteBuffer.allocate(4 + thumbnail.length)
+				.putShort((short) 0xFFE5)
+				.putShort((short) (2 + thumbnail.length))
+				.put(thumbnail)
+				.array();
+	}
+
+	static byte[] insertSegment(byte[] jpeg, byte[] segment) {
 		// Right after the two-byte start-of-image marker.
 		return ByteBuffer.allocate(jpeg.length + segment.length)
 				.put(jpeg, 0, 2)

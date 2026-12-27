@@ -19,6 +19,8 @@ public class InvalidPhotoException extends RuntimeException {
 
 	private final Reason reason;
 
+	private final Integer photoIndex;
+
 	public InvalidPhotoException(Reason reason, String message) {
 		this(reason, message, null);
 	}
@@ -26,10 +28,23 @@ public class InvalidPhotoException extends RuntimeException {
 	public InvalidPhotoException(Reason reason, String message, Throwable cause) {
 		super(message, cause);
 		this.reason = reason;
+		this.photoIndex = null;
+	}
+
+	/** Adds which photo of the request was rejected. */
+	InvalidPhotoException(int photoIndex, InvalidPhotoException cause) {
+		super(cause.getMessage(), cause);
+		this.reason = cause.reason;
+		this.photoIndex = photoIndex;
 	}
 
 	public Reason reason() {
 		return reason;
+	}
+
+	/** Zero-based index of the photo within the request; null when unknown. */
+	public Integer photoIndex() {
+		return photoIndex;
 	}
 
 }
