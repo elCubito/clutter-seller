@@ -183,3 +183,8 @@ label {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.notice.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}

@@ -1,0 +1,77 @@
+import { DatePipe } from '@angular/common';
+import { Component, input, output } from '@angular/core';
+import { Listing, Marketplace } from '../core/items-api';
+import { MARKETPLACE_LABELS } from '../core/labels';
+
+/** Where an approved item is listed and where it still waits. */
+@Component({
+  selector: 'app-listings-panel',
+  imports: [DatePipe],
+  template: `
+    <section class="card stack">
+      <h2>Ogłoszenia</h2>
+      @for (listing of listings(); track listing.marketplace) {
+        @let name = labels[listing.marketplace];
+        <div>
+          <div class="row">
+            <strong>{{ name }}</strong>
+            @switch (listing.status) {
+              @case ('PENDING') {
+                <span class="badge warn">Do wystawienia</span>
+              }
+              @case ('ACTIVE') {
+                <span class="badge">Wystawione {{ listing.listedAt | date: 'd MMM y' }}</span>
+              }
+              @case ('CLOSED') {
+                <span class="badge neutral">
+                  {{ listing.closeReason === 'SOLD' ? 'Sprzedane' : 'Zakończone' }}
+                  {{ listing.closedAt | date: 'd MMM y' }}
+                </span>
+              }
+            }
+            @if (listing.url; as url) {
+              <a [href]="url" target="_blank" rel="noopener noreferrer">Otwórz na {{ name }} ↗</a>
+            }
+          </div>
+          @if (listing.status === 'PENDING') {
+            <form
+              class="row"
+              (submit)="
+                $event.preventDefault();
+                published.emit({ marketplace: listing.marketplace, url: link.value })
+              "
+            >
+              <input
+                #link
+                type="url"
+                required
+                [attr.aria-label]="'Link do ogłoszenia na ' + name"
+                placeholder="Po publikacji wklej tu link do ogłoszenia"
+              />
+              <button type="submit" [disabled]="busy()">Oznacz jako wystawione</button>
+            </form>
+          }
+        </div>
+      }
+    </section>
+  `,
+  styles: `
+    form {
+      margin-top: 0.5rem;
+    }
+    input {
+      flex: 1 1 260px;
+      width: auto;
+    }
+    h2 {
+      margin: 0;
+    }
+  `,
+})
+export class ListingsPanel {
+  readonly listings = input.required<Listing[]>();
+  readonly busy = input(false);
+  readonly published = output<{ marketplace: Marketplace; url: string }>();
+
+  protected readonly labels = MARKETPLACE_LABELS;
+}

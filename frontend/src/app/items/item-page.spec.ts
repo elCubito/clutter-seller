@@ -14,7 +14,7 @@ describe('ItemPage', () => {
     fixture.componentRef.setInput('id', '1');
     const item = (...ids: string[]) => ({
       id: '1',
-      status: 'READY_FOR_REVIEW',
+      status: 'GENERATION_FAILED',
       note: null,
       createdAt: '2026-01-01T10:00:00Z',
       photos: ids.map((id, position) => ({ id, position, width: 1, height: 1 })),
@@ -23,6 +23,7 @@ describe('ItemPage', () => {
     const enabledMoves = () =>
       fixture.nativeElement.querySelectorAll('app-photo-strip button:not(:disabled)');
     fixture.detectChanges();
+    http.expectOne('/api/marketplaces').flush([]);
     http.expectOne('/api/items/1').flush(item('a', 'b', 'c'));
     await fixture.whenStable();
     expect(enabledMoves()).toHaveLength(4);

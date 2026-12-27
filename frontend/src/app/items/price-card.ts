@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../core/error-message';
 import { ItemsApi } from '../core/items-api';
@@ -100,6 +100,9 @@ export class PriceCard {
 
   readonly itemId = input.required<string>();
 
+  /** Emits when it is known what price to suggest. */
+  readonly suggested = output<number>();
+
   protected readonly prices = this.api.prices(this.itemId);
   /** Reading the value of a failed resource throws. */
   protected readonly details = computed(() =>
@@ -113,6 +116,12 @@ export class PriceCard {
   protected readonly errorMessage = errorMessage;
 
   constructor() {
+    effect(() => {
+      const price = this.details()?.suggestedPrice;
+      if (price != null) {
+        this.suggested.emit(price);
+      }
+    });
     autoReload(this.prices, (prices) => {
       if (prices?.status === 'PENDING') {
         return 3_000;

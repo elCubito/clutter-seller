@@ -50,6 +50,7 @@ export interface ItemSummary {
   status: ItemStatus;
   /** Missing until AI generates a draft. */
   title: string | null;
+  price: number | null;
   note: string | null;
   createdAt: string;
   photoCount: number;
@@ -63,15 +64,36 @@ export interface Photo {
   height: number;
 }
 
+export type ListingStatus = 'PENDING' | 'ACTIVE' | 'CLOSED';
+export type CloseReason = 'SOLD' | 'EXPIRED' | 'WITHDRAWN';
+
+export interface Listing {
+  marketplace: Marketplace;
+  status: ListingStatus;
+  url: string | null;
+  listedAt: string | null;
+  closedAt: string | null;
+  closeReason: CloseReason | null;
+  soldPrice: number | null;
+}
+
+export interface MarketplaceLimits {
+  marketplace: Marketplace;
+  titleMaxLength: number;
+  descriptionMaxLength: number;
+}
+
 export interface ItemDetails {
   id: string;
   status: ItemStatus;
   failureReason: FailureReason | null;
   note: string | null;
   draft: Draft | null;
+  price: number | null;
   createdAt: string;
   updatedAt: string;
   photos: Photo[];
+  listings: Listing[];
 }
 
 export interface Offer {
@@ -139,6 +161,29 @@ export class ItemsApi {
   /** Asks AI for a new draft. */
   generate(id: string): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/generation`, null);
+  }
+
+  /** Call in an injection context. */
+  marketplaces() {
+    return httpResource<MarketplaceLimits[]>(() => '/api/marketplaces', { defaultValue: [] });
+  }
+
+  edit(id: string, draft: Draft, price: number | null): Observable<void> {
+    return this.http.put<void>(`${ITEMS}/${id}/draft`, { draft, price });
+  }
+
+  approve(id: string, marketplaces: Marketplace[]): Observable<void> {
+    return this.http.post<void>(`${ITEMS}/${id}/approval`, { marketplaces });
+  }
+
+  /** Takes an approved item back for editing. */
+  reopen(id: string): Observable<void> {
+    return this.http.delete<void>(`${ITEMS}/${id}/approval`);
+  }
+
+  /** Records that the user has published the item. */
+  publish(id: string, marketplace: Marketplace, url: string): Observable<void> {
+    return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/publication`, { url });
   }
 
   delete(id: string): Observable<void> {

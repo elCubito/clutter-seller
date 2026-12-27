@@ -1,32 +1,48 @@
-import { DatePipe } from '@angular/common';
-import { Component, inject, input, signal } from '@angular/core';
+import { CurrencyPipe, DatePipe } from '@angular/common';
+import { Component, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { finalize, Observable } from 'rxjs';
-import { AI_FAILURES } from '../core/labels';
-import { errorMessage } from '../core/error-message';
-import { isWaitingForAi, ItemsApi, refreshDelay } from '../core/items-api';
+import { finalize, Observable, of, switchMap } from 'rxjs';
 import { autoReload } from '../core/auto-reload';
+import { errorMessage } from '../core/error-message';
+import {
+  isWaitingForAi,
+  ItemDetails,
+  ItemsApi,
+  Marketplace,
+  refreshDelay,
+} from '../core/items-api';
+import { AI_FAILURES } from '../core/labels';
+import { DraftForm, Review } from './draft-form';
 import { DraftView } from './draft-view';
+import { ListingsPanel } from './listings-panel';
 import { PhotoStrip } from './photo-strip';
 import { PriceCard } from './price-card';
 import { StatusBadge } from './status-badge';
 
 @Component({
   selector: 'app-item-page',
-  imports: [DatePipe, DraftView, PhotoStrip, PriceCard, RouterLink, StatusBadge],
+  imports: [
+    CurrencyPipe,
+    DatePipe,
+    DraftForm,
+    DraftView,
+    ListingsPanel,
+    PhotoStrip,
+    PriceCard,
+    RouterLink,
+    StatusBadge,
+  ],
+  host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
   template: `
     <div class="stack">
       <a routerLink="/items">← Przedmioty</a>
-      @if (actionError(); as message) {
-        <p class="notice error" role="alert">{{ message }}</p>
-      }
       @if (item.error(); as error) {
         <p class="notice error" role="alert">{{ errorMessage(error) }}</p>
         <div>
           <button type="button" (click)="item.reload()">Spróbuj ponownie</button>
         </div>
-      } @else if (item.hasValue()) {
-        @let current = item.value();
+      }
+      @if (shown(); as current) {
         <div class="row spread">
           <h1>{{ current.draft?.title || current.note || 'Przedmiot bez notatki' }}</h1>
           <app-status-badge [status]="current.status" />
@@ -39,16 +55,10 @@ import { StatusBadge } from './status-badge';
             AI przygotowuje opis. Zwykle trwa to około minuty, a strona odświeży się sama.
           </p>
         }
-        @if (current.draft; as draft) {
-          <app-draft-view [draft]="draft" />
-          <!-- Created anew for every draft, because a new draft also starts a new search for prices. -->
-          @for (version of [current.updatedAt]; track version) {
-            <app-price-card [itemId]="current.id" />
-          }
-        }
         @if (current.note && current.draft) {
           <p class="muted">Twoja notatka: {{ current.note }}</p>
         }
+
         <section class="card">
           <h2>Zdjęcia</h2>
           <app-photo-strip
@@ -58,7 +68,44 @@ import { StatusBadge } from './status-badge';
             (reordered)="reorder($event)"
           />
         </section>
+
+        @if (current.status === 'READY_FOR_REVIEW') {
+          <app-price-card [itemId]="current.id" (suggested)="suggestedPrice.set($event)" />
+          <app-draft-form
+            [item]="current"
+            [limits]="limits.hasValue() ? limits.value() : []"
+            [suggestedPrice]="suggestedPrice()"
+            [busy]="busy()"
+            (submitted)="review($event)"
+          />
+        } @else if (current.draft; as draft) {
+          @if (current.listings.length > 0) {
+            <app-listings-panel
+              [listings]="current.listings"
+              [busy]="busy()"
+              (published)="publish($event.marketplace, $event.url)"
+            />
+          }
+          @if (current.price !== null) {
+            <p class="price">
+              Cena: {{ current.price | currency: 'PLN' : 'symbol-narrow' : '1.0-2' }}
+            </p>
+          }
+          <app-draft-view [draft]="draft" />
+        }
+
+        @if (saved()) {
+          <p class="notice" role="status">Zapisano.</p>
+        }
+        @if (actionError(); as message) {
+          <p class="notice error" role="alert">{{ message }}</p>
+        }
         <div class="row">
+          @if (current.status === 'APPROVED') {
+            <button type="button" [disabled]="busy()" (click)="reopen()">
+              Popraw opis lub cenę
+            </button>
+          }
           @if (current.status === 'READY_FOR_REVIEW' || current.status === 'GENERATION_FAILED') {
             <button type="button" [disabled]="busy()" (click)="generate()">
               {{ current.draft ? 'Wygeneruj ponownie' : 'Spróbuj ponownie' }}
@@ -68,10 +115,17 @@ import { StatusBadge } from './status-badge';
             Usuń przedmiot
           </button>
         </div>
-      } @else {
+      } @else if (!item.error()) {
         <p role="status">Wczytuję…</p>
       }
     </div>
+  `,
+  styles: `
+    .price {
+      font-size: 1.2rem;
+      font-weight: 700;
+      margin: 0;
+    }
   `,
 })
 export class ItemPage {
@@ -82,20 +136,69 @@ export class ItemPage {
   readonly id = input.required<string>();
 
   protected readonly item = this.api.details(this.id);
+  /** The last loaded state, kept when a reload fails, so that unsaved changes in the form survive. */
+  protected readonly shown = linkedSignal<ItemDetails | undefined, ItemDetails | undefined>({
+    source: () => (this.item.hasValue() ? this.item.value() : undefined),
+    computation: (loaded, previous) => loaded ?? previous?.value,
+  });
+  protected readonly limits = this.api.marketplaces();
+  protected readonly suggestedPrice = signal<number | null>(null);
   protected readonly busy = signal(false);
+  protected readonly saved = signal(false);
   protected readonly actionError = signal('');
   protected readonly errorMessage = errorMessage;
   protected readonly failures = AI_FAILURES;
   protected readonly isWaitingForAi = isWaitingForAi;
 
+  private readonly form = viewChild(DraftForm);
+
   constructor() {
     autoReload(this.item, (item) => refreshDelay(item.status));
   }
 
+  /** Used by the router. */
+  confirmLeaving(): boolean {
+    return !this.form()?.dirty || confirm('Masz niezapisane zmiany. Wyjść bez zapisywania?');
+  }
+
+  protected warnBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.form()?.dirty) {
+      event.preventDefault();
+    }
+  }
+
+  protected review({ draft, price, marketplaces }: Review): void {
+    const id = this.id();
+    this.run(
+      this.api.edit(id, draft, price).pipe(
+        switchMap(() => {
+          // Stored even if the approval fails.
+          this.form()?.markSaved();
+          return marketplaces ? this.api.approve(id, marketplaces) : of(undefined);
+        }),
+      ),
+      () => {
+        this.saved.set(!marketplaces);
+        this.item.reload();
+      },
+    );
+  }
+
+  protected reopen(): void {
+    this.run(this.api.reopen(this.id()), () => this.item.reload());
+  }
+
+  protected publish(marketplace: Marketplace, url: string): void {
+    this.run(this.api.publish(this.id(), marketplace, url), () => this.item.reload());
+  }
+
   protected generate(): void {
-    const replaces = this.item.value()?.draft;
-    if (!replaces || confirm('Zastąpić obecny opis nowym?')) {
-      this.run(this.api.generate(this.id()), () => this.item.reload());
+    const replaces = this.shown()?.draft;
+    if (!replaces || confirm('Zastąpić obecny opis nowym? Twoje poprawki przepadną.')) {
+      this.run(this.api.generate(this.id()), () => {
+        this.suggestedPrice.set(null);
+        this.item.reload();
+      });
     }
   }
 
@@ -105,12 +208,16 @@ export class ItemPage {
 
   protected delete(): void {
     if (confirm('Usunąć przedmiot razem ze zdjęciami? Tego nie da się cofnąć.')) {
-      this.run(this.api.delete(this.id()), () => this.router.navigate(['/items']));
+      this.run(this.api.delete(this.id()), () => {
+        this.form()?.markSaved();
+        this.router.navigate(['/items']);
+      });
     }
   }
 
   private run<T>(action: Observable<T>, onSuccess: (result: T) => void): void {
     this.busy.set(true);
+    this.saved.set(false);
     this.actionError.set('');
     action.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: onSuccess,
