@@ -2,8 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { errorMessage } from '../core/error-message';
-import { isWaitingForAi, ItemsApi, thumbnailUrl } from '../core/items-api';
-import { reloadWhile } from '../core/reload-while';
+import { ItemsApi, refreshDelay, thumbnailUrl } from '../core/items-api';
+import { autoReload } from '../core/auto-reload';
 import { StatusBadge } from './status-badge';
 
 @Component({
@@ -92,7 +92,11 @@ export class ItemList {
   protected readonly items = inject(ItemsApi).list();
 
   constructor() {
-    reloadWhile(this.items, (items) => items.some((item) => isWaitingForAi(item.status)));
+    autoReload(this.items, (items) =>
+      items
+        .map((item) => refreshDelay(item.status))
+        .reduce((a, b) => (a === null || b === null ? (a ?? b) : Math.min(a, b)), null),
+    );
   }
 
   protected readonly errorMessage = errorMessage;

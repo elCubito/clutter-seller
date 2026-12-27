@@ -67,6 +67,7 @@ class GenerationServiceIntegrationTest {
 		ItemDetails details = itemService.get(id);
 		assertThat(details.status()).isEqualTo(ItemStatus.READY_FOR_REVIEW);
 		assertThat(details.draft()).isEqualTo(Drafts.JACKET);
+		assertThat(details.draft().attributes().keySet()).containsExactly("Rozmiar", "Kolor", "Marka");
 		assertThat(itemService.findAll().getFirst().title()).isEqualTo(Drafts.JACKET.title());
 	}
 

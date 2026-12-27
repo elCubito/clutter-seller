@@ -22,7 +22,7 @@ public final class FakeClaude {
 	static final String LISTING = """
 			{"title":"Kurtka zimowa Zara M","description":"Ciepła kurtka.\\nMała plamka na rękawie.",\
 			"condition":"GOOD","packageSize":"MEDIUM",\
-			"attributes":[{"label":"Marka","value":"Zara"},{"label":"Rozmiar","value":"M"},{"label":"Kolor","value":" "}],\
+			"attributes":[{"label":"Rozmiar","value":"M"},{"label":"Kolor","value":"Granatowy"},{"label":"Marka","value":"Zara"},{"label":"Model","value":" "}],\
 			"categories":{"olx":{"path":["Moda","Ubrania damskie","Kurtki"],"alternatives":[["Moda","Ubrania męskie","Kurtki"]]},\
 			"vinted":{"path":[],"alternatives":[]}},\
 			"searchPhrases":["kurtka zimowa zara m"]}""";

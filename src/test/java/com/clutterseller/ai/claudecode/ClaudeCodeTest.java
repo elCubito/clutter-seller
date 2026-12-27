@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import com.clutterseller.ai.AiException;
 import com.clutterseller.item.Draft;
@@ -44,7 +45,7 @@ class ClaudeCodeTest {
 
 		// The empty attribute and the empty category suggestion are gone.
 		assertThat(draft).isEqualTo(Drafts.JACKET);
-		assertThat(draft.attributes()).containsOnlyKeys("Marka", "Rozmiar");
+		assertThat(draft.attributes()).containsOnlyKeys("Rozmiar", "Kolor", "Marka");
 	}
 
 	@ParameterizedTest
@@ -74,13 +75,13 @@ class ClaudeCodeTest {
 
 	@Test
 	void stopsProcessThatTakesTooLong() {
+		Set<Long> before = children();
 		ClaudeCodeRunner runner = new ClaudeCodeRunner(properties(fake("hang"), Duration.ofMillis(1500)), JSON);
 
 		assertThatExceptionOfType(AiException.class)
 				.isThrownBy(() -> runner.run("system", "prompt", "{}", Set.of(), ClaudeCodeRunner.Workspace.EMPTY))
 				.satisfies(e -> assertThat(e.reason()).isEqualTo(FailureReason.TIMEOUT));
-		assertThat(ProcessHandle.current().children().filter(ProcessHandle::isAlive)
-				.filter(child -> child.info().commandLine().orElse("").contains("hang"))).isEmpty();
+		assertThat(before).containsAll(children());
 	}
 
 	@Test
@@ -136,6 +137,11 @@ class ClaudeCodeTest {
 
 	private static ClaudeCodeRunner echo() {
 		return new ClaudeCodeRunner(properties(fake("echo"), Duration.ofSeconds(30)), JSON);
+	}
+
+	private static Set<Long> children() {
+		return ProcessHandle.current().children().filter(ProcessHandle::isAlive).map(ProcessHandle::pid)
+				.collect(Collectors.toSet());
 	}
 
 	private static List<String> fake(String scenario) {

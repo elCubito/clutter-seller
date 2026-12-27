@@ -3,8 +3,8 @@ import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { errorMessage } from '../core/error-message';
-import { FailureReason, isWaitingForAi, ItemsApi } from '../core/items-api';
-import { reloadWhile } from '../core/reload-while';
+import { FailureReason, isWaitingForAi, ItemsApi, refreshDelay } from '../core/items-api';
+import { autoReload } from '../core/auto-reload';
 import { DraftView } from './draft-view';
 import { PhotoStrip } from './photo-strip';
 import { StatusBadge } from './status-badge';
@@ -30,6 +30,9 @@ const FAILURES: Record<FailureReason, string> = {
       }
       @if (item.error(); as error) {
         <p class="notice error" role="alert">{{ errorMessage(error) }}</p>
+        <div>
+          <button type="button" (click)="item.reload()">Spróbuj ponownie</button>
+        </div>
       } @else if (item.hasValue()) {
         @let current = item.value();
         <div class="row spread">
@@ -89,7 +92,7 @@ export class ItemPage {
   protected readonly isWaitingForAi = isWaitingForAi;
 
   constructor() {
-    reloadWhile(this.item, (item) => isWaitingForAi(item.status));
+    autoReload(this.item, (item) => refreshDelay(item.status));
   }
 
   protected failureText(reason: FailureReason): string {

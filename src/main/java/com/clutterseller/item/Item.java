@@ -13,6 +13,7 @@ import java.util.function.Consumer;
 
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -20,8 +21,6 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
 
 /**
  * An item being sold; aggregate root for its {@link Listing}s.
@@ -66,7 +65,7 @@ public class Item {
 	private String note;
 
 	// Null until the first successful generation.
-	@JdbcTypeCode(SqlTypes.JSON)
+	@Convert(converter = DraftConverter.class)
 	private Draft draft;
 
 	@Column(name = "created_at", nullable = false, updatable = false)

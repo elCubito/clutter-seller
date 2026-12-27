@@ -36,6 +36,15 @@ export interface Draft {
 /** AI is working on the item or will soon, so it changes without the user doing anything. */
 export const isWaitingForAi = (status: ItemStatus) => status === 'NEW' || status === 'PROCESSING';
 
+/** How soon to check the item again, or null when nothing but the user changes it. */
+export function refreshDelay(status: ItemStatus): number | null {
+  if (isWaitingForAi(status)) {
+    return 3_000;
+  }
+  // After reaching a usage limit the server tries again by itself, but not soon.
+  return status === 'GENERATION_FAILED' ? 60_000 : null;
+}
+
 export interface ItemSummary {
   id: string;
   status: ItemStatus;
