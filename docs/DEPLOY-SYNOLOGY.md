@@ -32,8 +32,8 @@ valid for a long time, so treat it like a password.
    `postgres` and `backups`.
 3. Copy [`docker-compose.prod.yml`](../docker-compose.prod.yml) into `docker/clutter-seller` and rename it to
    `compose.yaml`.
-4. Copy [`.env.nas.example`](../.env.nas.example) there as `.env` and fill it in. Use long random passwords. For
-   `POSTGRES_PASSWORD` use letters and digits only.
+4. Copy [`.env.nas.example`](../.env.nas.example) there as `.env` and fill it in. Use long random passwords made of
+   letters and digits only: other characters may be changed on the way.
 
 `.env` contains secrets: make sure that only your account can open the shared folder `docker`.
 
@@ -79,15 +79,31 @@ On the phone, "Add to Home screen" in the browser menu gives the app an icon.
 
 ## Updating
 
+Turn SSH on and connect as in step 5; turn it off afterwards.
+
+First save the database, so that you can go back. Wait until the log says `Saved` with the current time:
+
 ```sh
 cd /volume1/docker/clutter-seller
+sudo docker compose restart backup
+sudo docker compose logs -t --tail 3 backup
+sudo cp data/backups/clutterseller-$(date -u +%u).dump data/before-update.dump
+```
+
+Then update:
+
+```sh
 sudo docker compose pull
 sudo docker compose up -d
 ```
 
-If a release note says that `docker-compose.prod.yml` has changed, copy the new version first. To go back to an older
-version, set `CLUTTER_IMAGE=ghcr.io/elcubito/clutter-seller:<commit id>` in `.env`. Going back does not undo changes
-of the database, so make a copy of the newest dump before updating.
+If `docker-compose.prod.yml` has changed in the repository, copy the new version first.
+
+### Going back to an older version
+
+An older version may not understand a database that a newer one has upgraded. So set
+`CLUTTER_IMAGE=ghcr.io/elcubito/clutter-seller:<commit id>` in `.env`, and then load `data/before-update.dump` as
+described in [Restoring](#restoring). Changes made since the update are lost.
 
 ## Backup
 
@@ -103,21 +119,31 @@ Leave `data/postgres` out: files of a running database are useless as a copy.
 
 ## Restoring
 
-1. Install the app as above, with the `.env` and `compose.yaml` from the backup, but do not start it.
-2. Copy `photos` and `backups` from the backup into `data`.
-3. Start only the database, load the newest dump and start the rest:
+This **replaces** the whole database with the dump.
+
+On a new NAS, first go through steps 1-5, with `.env` and `compose.yaml` from the backup, and copy `photos` and
+`backups` into `data`.
+
+Turn SSH on and connect as in step 5. Choose a dump (`ls -l data/backups` shows the dates) and copy it aside, because
+the file of the current day is overwritten at every start:
 
 ```sh
 cd /volume1/docker/clutter-seller
-ls -l data/backups                                  # find the newest file
-sudo docker compose up -d --wait postgres
-sudo docker compose run --rm --entrypoint pg_restore backup \
-  -h postgres -U clutterseller -d clutterseller --clean --if-exists --exit-on-error /backups/clutterseller-3.dump
-sudo docker compose up -d
+sudo cp data/backups/clutterseller-3.dump data/backups/restore.dump
 ```
 
-Replace `clutterseller-3.dump` with the newest file. Copy the dump somewhere safe first: a start overwrites the file
-of the current day.
+Then:
+
+```sh
+sudo docker compose stop app backup
+sudo docker compose up -d --wait postgres
+sudo docker compose exec postgres dropdb -U clutterseller --force --if-exists clutterseller
+sudo docker compose exec postgres createdb -U clutterseller clutterseller
+sudo docker compose run --rm --entrypoint pg_restore backup \
+  -h postgres -U clutterseller -d clutterseller --exit-on-error /backups/restore.dump
+sudo docker compose up -d
+sudo rm data/backups/restore.dump
+```
 
 ## Problems
 
@@ -134,9 +160,17 @@ of the current day.
 - `Set ... in .env`: a required setting is missing, or the file is not called exactly `.env`.
 - `cannot assign requested address`: `LAN_ADDRESS` is not the address of the NAS.
 - `password authentication failed`: `POSTGRES_PASSWORD` was changed after the first start. Put the old one back.
+- `backup` is `unhealthy`: there is no dump from the last 26 hours. See `sudo docker compose logs --tail 20 backup`.
 - Logs: `sudo docker compose logs --tail 100 app`
 
 ## Access from outside (optional)
 
-If you ever need the app away from home, install **Tailscale** from Package Center and on the phone, and add the
-Tailscale address of the NAS as a second line under `ports` in `compose.yaml`. Do not forward ports instead.
+If you ever need the app away from home, use **Tailscale** instead of forwarding ports: install it from Package Center
+and on the phone. Tailscale on DSM passes connections to the NAS itself, so add a second line under `ports` in
+`compose.yaml`, exactly like this, and open `http://<Tailscale address of the NAS>:8088`:
+
+```yaml
+      - "127.0.0.1:8088:8080"
+```
+
+This has not been tried yet. Do not put the Tailscale address there: the app would not start.

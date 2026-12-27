@@ -48,22 +48,28 @@ item=$(api -F "photos=@$root/frontend/public/icons/icon-512.png;type=image/png" 
   | sed -E 's/^\{"id":"([^"]+)".*/\1/')
 
 echo "== A deleted item comes back from the dump"
-compose stop -t 1 backup
-compose run --rm -T --entrypoint sh backup -c 'rm -f /backups/*.dump'
-compose up -d backup
+compose restart -t 1 backup
 for _ in $(seq 30); do
-  dump=$(compose exec -T backup sh -c 'ls /backups/*.dump 2>/dev/null' || true)
-  [ -n "$dump" ] && break
+  compose logs backup | grep -c Saved | grep -q 2 && break
   sleep 1
 done
+compose run --rm -T --entrypoint sh backup -c 'cp /backups/clutterseller-*.dump /backups/restore.dump'
+compose exec -T app sh -c 'cp -r /data/photos /tmp/photos'
 api -X DELETE "$url/api/items/$item"
 test "$(api $url/api/items)" = '[]'
-compose stop -t 10 app
-# The command from docs/DEPLOY-SYNOLOGY.md
+compose exec -T app sh -c 'cp -r /tmp/photos/. /data/photos/'
+# Photos copied back in DSM belong to somebody else.
+docker run --rm -v "$work/data/photos:/photos" --entrypoint chown postgres:18-alpine -R 1026:100 /photos
+# The commands from docs/DEPLOY-SYNOLOGY.md
+compose stop app backup
+compose up -d --wait postgres
+compose exec -T postgres dropdb -U clutterseller --force --if-exists clutterseller
+compose exec -T postgres createdb -U clutterseller clutterseller
 compose run --rm -T --entrypoint pg_restore backup \
-  -h postgres -U clutterseller -d clutterseller --clean --if-exists --exit-on-error "$dump"
-compose up -d --wait --wait-timeout 240 app
-api $url/api/items | grep -q "$item"
+  -h postgres -U clutterseller -d clutterseller --exit-on-error /backups/restore.dump
+compose up -d --wait --wait-timeout 240 postgres app backup
+photo=$(api "$url/api/items/$item" | sed -E 's/.*"photos":\[\{"id":"([^"]+)".*/\1/')
+test "$(api "$url/api/items/$item/photos/$photo" | wc -c)" -gt 1000
 
 echo "== Claude Code runs on a CPU without AVX"
 # Emulates an Atom without AVX, the same generation as the Celeron J4025 of the DS220+. The answer comes from a fake

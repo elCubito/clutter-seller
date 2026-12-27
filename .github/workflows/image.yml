@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       IMAGE: ghcr.io/elcubito/clutter-seller
-      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
 
@@ -32,18 +31,12 @@ jobs:
       - name: Test
         run: bash scripts/smoke-test.sh "$IMAGE:latest"
 
-      # The image contains Claude Code, which may not be redistributed. GitHub creates packages as private.
-      - name: Make sure the package is not public
-        if: github.event_name == 'push'
-        run: |
-          visibility=$(gh api /users/${{ github.repository_owner }}/packages/container/clutter-seller --jq .visibility 2>/dev/null) \
-            || visibility=missing
-          echo "Package: $visibility"
-          test "$visibility" != public
-
       - name: Push
         if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          bash scripts/require-private-package.sh elcubito/clutter-seller
           docker push "$IMAGE:${{ github.sha }}"
           docker push "$IMAGE:latest"
