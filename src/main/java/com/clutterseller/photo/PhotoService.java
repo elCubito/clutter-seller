@@ -75,8 +75,8 @@ public class PhotoService {
 			return in.readAllBytes();
 		}
 		catch (IOException e) {
-			// The upload was already received in full, so this is a problem on the server, not with the photo.
-			throw new PhotoStorageException("Cannot read a received upload", e);
+			// Either a stored photo or an upload received in full, so the problem is on the server, not with the photo.
+			throw new PhotoStorageException("Cannot read a photo", e);
 		}
 	}
 
@@ -181,6 +181,14 @@ public class PhotoService {
 			}
 			throw e;
 		}
+	}
+
+	/**
+	 * Returns a photo as a JPEG whose longer side is at most {@code maxDimension}.
+	 * @throws PhotoNotFoundException when there is no such photo
+	 */
+	public byte[] loadScaled(UUID itemId, UUID photoId, int maxDimension) {
+		return imageProcessor.scale(read(load(itemId, photoId, PhotoVariant.FULL)), maxDimension);
 	}
 
 	private void deleteFilesAfterRollback(UUID itemId) {

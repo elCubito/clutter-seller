@@ -68,6 +68,10 @@ public class Item {
 	@Convert(converter = DraftConverter.class)
 	private Draft draft;
 
+	/** Asking price in PLN; null until the owner sets it. */
+	@Column(precision = 10, scale = 2)
+	private BigDecimal price;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -143,14 +147,36 @@ public class Item {
 	}
 
 	/**
+	 * Stores changes made by the owner during the review.
+	 * @param price asking price in PLN or null when not decided yet
+	 * @throws IllegalStatusTransitionException when the item is not being reviewed
+	 */
+	public void edit(Draft draft, BigDecimal price, Instant now) {
+		Objects.requireNonNull(draft);
+		if (price != null && (price.signum() <= 0 || price.stripTrailingZeros().scale() > 2)) {
+			throw new IllegalArgumentException("Price must be positive and have at most two decimal places");
+		}
+		if (status != ItemStatus.READY_FOR_REVIEW) {
+			throw new IllegalStatusTransitionException(status, ItemStatus.READY_FOR_REVIEW);
+		}
+		this.draft = draft;
+		this.price = price;
+		this.updatedAt = Objects.requireNonNull(now);
+	}
+
+	/**
 	 * Approves the item for listing on the given marketplaces. When it was approved before, listings that are
 	 * already published stay, whether their marketplace is given or not; only unpublished ones can be dropped.
-	 * @throws IllegalArgumentException when there would be no listing at all
+	 * @throws ApprovalException when there would be no listing at all or the price is missing
 	 * @throws IllegalStatusTransitionException when the item is not ready for review
 	 */
 	public void approve(Set<Marketplace> marketplaces, Instant now) {
+		ItemStatusTransitions.check(status, ItemStatus.APPROVED);
 		if (marketplaces.isEmpty() && listings.stream().allMatch(Item::isPending)) {
-			throw new IllegalArgumentException("At least one marketplace must be selected");
+			throw new ApprovalException("At least one marketplace must be selected");
+		}
+		if (price == null) {
+			throw new ApprovalException("The item needs a price");
 		}
 		changeStatus(ItemStatus.APPROVED, now);
 		listings.removeIf(listing -> isPending(listing) && !marketplaces.contains(listing.getMarketplace()));
@@ -258,6 +284,11 @@ public class Item {
 		return id;
 	}
 
+	/** Grows with every stored change. */
+	long getVersion() {
+		return version == null ? 0 : version;
+	}
+
 	public ItemStatus getStatus() {
 		return status;
 	}
@@ -272,6 +303,10 @@ public class Item {
 
 	public Optional<Draft> getDraft() {
 		return Optional.ofNullable(draft);
+	}
+
+	public Optional<BigDecimal> getPrice() {
+		return Optional.ofNullable(price);
 	}
 
 	public Instant getCreatedAt() {

@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import type { ItemPage } from './items/item-page';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'items' },
@@ -15,6 +16,7 @@ export const routes: Routes = [
   {
     path: 'items/:id',
     title: 'Przedmiot',
+    canDeactivate: [(page: ItemPage) => page.confirmLeaving()],
     loadComponent: () => import('./items/item-page').then((m) => m.ItemPage),
   },
   { path: '**', redirectTo: 'items' },

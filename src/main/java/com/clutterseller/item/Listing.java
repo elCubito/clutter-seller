@@ -32,6 +32,8 @@ import jakarta.persistence.Table;
 @Table(name = "listing")
 public class Listing {
 
+	static final int URL_MAX_LENGTH = 2048;
+
 	@Id
 	private UUID id;
 

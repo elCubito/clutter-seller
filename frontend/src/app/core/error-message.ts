@@ -13,6 +13,11 @@ const PHOTO_REASONS: Record<string, string> = {
   UNREADABLE: 'jest uszkodzone lub niekompletne',
 };
 
+const LINK_REASONS: Record<string, string> = {
+  INVALID_URL: 'To nie jest link do ogłoszenia w tym serwisie. Skopiuj go z paska adresu.',
+  DUPLICATE_URL: 'Ten link jest już przypisany do innego ogłoszenia.',
+};
+
 /** Turns a failed request into a message for the user. */
 export function errorMessage(error: unknown): string {
   if (!(error instanceof HttpErrorResponse)) {
@@ -23,6 +28,10 @@ export function errorMessage(error: unknown): string {
   if (photoReason) {
     const which = problem.photoIndex == null ? 'Zdjęcie' : `Zdjęcie nr ${problem.photoIndex + 1}`;
     return `${which} ${photoReason}.`;
+  }
+  const linkReason = problem.reason && LINK_REASONS[problem.reason];
+  if (linkReason) {
+    return linkReason;
   }
   switch (error.status) {
     case 0:

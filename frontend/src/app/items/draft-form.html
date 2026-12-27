@@ -1,0 +1,141 @@
+<form
+  class="card stack"
+  [formGroup]="form"
+  [attr.inert]="busy() ? '' : null"
+  (ngSubmit)="submit(true)"
+>
+  <h2>Sprawdź i popraw</h2>
+
+  <div>
+    <label for="title">Tytuł</label>
+    <input id="title" formControlName="title" aria-describedby="title-length" />
+    <span id="title-length" class="muted">Znaków: {{ title().length }}</span>
+    @if (attempted() && form.controls.title.invalid) {
+      <p class="invalid" role="alert">Podaj tytuł.</p>
+    }
+  </div>
+
+  <div>
+    <label for="description">Opis</label>
+    <textarea
+      id="description"
+      rows="9"
+      formControlName="description"
+      aria-describedby="description-length"
+    ></textarea>
+    <span id="description-length" class="muted">Znaków: {{ description().length }}</span>
+    @if (attempted() && form.controls.description.invalid) {
+      <p class="invalid" role="alert">Podaj opis.</p>
+    }
+  </div>
+
+  @for (message of tooLong(); track message) {
+    <p class="notice warn">{{ message }} Przy przenoszeniu zostanie skrócony.</p>
+  }
+
+  <div class="columns">
+    <div>
+      <label for="price">Cena (zł)</label>
+      <input
+        id="price"
+        type="number"
+        step="any"
+        min="0"
+        inputmode="decimal"
+        formControlName="price"
+      />
+      @if (
+        (attempted() && form.controls.price.invalid) ||
+        (attemptedApproval() && form.controls.price.value === null)
+      ) {
+        <p class="invalid" role="alert">Podaj cenę większą od zera, najwyżej z groszami.</p>
+      }
+    </div>
+    <div>
+      <label for="condition">Stan</label>
+      <select id="condition" formControlName="condition">
+        @for (condition of conditions; track condition[0]) {
+          <option [value]="condition[0]">{{ condition[1] }}</option>
+        }
+      </select>
+    </div>
+    <div>
+      <label for="package-size">Paczka</label>
+      <select id="package-size" formControlName="packageSize">
+        @for (size of packages; track size[0]) {
+          <option [value]="size[0]">{{ size[1] }}</option>
+        }
+      </select>
+    </div>
+  </div>
+
+  <fieldset formArrayName="attributes">
+    <legend>Cechy</legend>
+    @for (attribute of attributes.controls; track attribute; let i = $index) {
+      <div class="attribute" [formGroupName]="i">
+        <input
+          formControlName="label"
+          placeholder="np. Marka"
+          [attr.aria-label]="'Nazwa cechy ' + (i + 1)"
+        />
+        <input
+          formControlName="value"
+          placeholder="np. Zara"
+          [attr.aria-label]="'Wartość cechy ' + (i + 1)"
+        />
+        <button
+          type="button"
+          [attr.aria-label]="'Usuń cechę ' + (i + 1)"
+          (click)="removeAttribute(i)"
+        >
+          ✕
+        </button>
+      </div>
+    }
+    @if (attempted() && attributes.invalid) {
+      <p class="invalid" role="alert">
+        Każda cecha musi mieć nazwę i wartość, a nazwy nie mogą się powtarzać.
+      </p>
+    }
+    <button type="button" (click)="addAttribute()">+ Dodaj cechę</button>
+  </fieldset>
+
+  <fieldset formGroupName="categories">
+    <legend>Kategorie (podpowiedź)</legend>
+    @for (marketplace of marketplaces; track marketplace) {
+      <div>
+        <label [for]="'category-' + marketplace">{{ marketplaceLabels[marketplace] }}</label>
+        <input
+          [id]="'category-' + marketplace"
+          [formControlName]="marketplace"
+          [attr.list]="'categories-' + marketplace"
+        />
+        <datalist [id]="'categories-' + marketplace">
+          @for (path of alternatives(marketplace); track path) {
+            <option [value]="path"></option>
+          }
+        </datalist>
+      </div>
+    }
+  </fieldset>
+
+  <fieldset formGroupName="marketplaces">
+    <legend>Gdzie wystawić</legend>
+    <div class="row">
+      @for (marketplace of marketplaces; track marketplace) {
+        <label class="row">
+          <input type="checkbox" [formControlName]="marketplace" />
+          {{ marketplaceLabels[marketplace] }}
+        </label>
+      }
+    </div>
+    @if (attemptedApproval() && selected().length === 0) {
+      <p class="invalid" role="alert">Wybierz przynajmniej jeden serwis.</p>
+    }
+  </fieldset>
+
+  <div class="row">
+    <button type="submit" class="primary" [disabled]="busy()">Zatwierdź do wystawienia</button>
+    <button type="button" [disabled]="busy()" (click)="submit(false)">Zapisz na później</button>
+  </div>
+</form>

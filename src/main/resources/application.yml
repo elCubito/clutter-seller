@@ -44,12 +44,34 @@ clutter:
       timeout: 5m
       max-turns: 30
 
-  # Placeholders on the safe side, NOT read from the real forms yet. Stages 7 and 8 replace them with the values
+  # Limits and labels are placeholders, NOT read from the real forms yet. Stages 7 and 8 replace them with the values
   # found in the saved HTML of the forms.
   marketplaces:
     olx:
       title-max-length: 50
       description-max-length: 2000
+      conditions:
+        new-with-tags: Nowy z metką
+        new-without-tags: Nowy bez metki
+        very-good: Bardzo dobry
+        good: Dobry
+        satisfactory: Zadowalający
+        damaged: Uszkodzony
+      package-sizes:
+        small: Mała
+        medium: Średnia
+        large: Duża
     vinted:
       title-max-length: 50
       description-max-length: 2000
+      conditions:
+        new-with-tags: Nowy z metką
+        new-without-tags: Nowy bez metki
+        very-good: Bardzo dobry
+        good: Dobry
+        satisfactory: Zadowalający
+        damaged: Uszkodzony
+      package-sizes:
+        small: Mała
+        medium: Średnia
+        large: Duża
