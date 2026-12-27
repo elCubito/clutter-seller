@@ -135,7 +135,7 @@ class ReviewAndExportIntegrationTest {
 		assertThat(mvc.get().uri("/api/export/items/{id}?target=olx", id)).hasStatusOk().bodyJson()
 				.isLenientlyEqualTo("""
 						{"marketplace":"OLX","title":"Kurtka","price":80.00,"condition":"Używane","packageSize":"Gabaryt B",
-						 "description":"Ciepła kurtka.\\nMała plamka na rękawie.",
+						 "description":"Ciepła kurtka na zimę.\\nMała plamka na rękawie.",
 						 "attributes":[{"label":"Rozmiar","value":"M"},{"label":"Kolor","value":"Granatowy"},
 						               {"label":"Marka","value":"Zara"}],
 						 "categoryPath":["Moda","Ubrania damskie","Kurtki"],

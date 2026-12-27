@@ -20,7 +20,7 @@ public final class FakeClaude {
 			"result":"%s","permission_denials":[]%s}""";
 
 	static final String LISTING = """
-			{"title":"Kurtka zimowa Zara M","description":"Ciepła kurtka.\\nMała plamka na rękawie.",\
+			{"title":"Kurtka zimowa Zara M","description":"Ciepła kurtka na zimę.\\nMała plamka na rękawie.",\
 			"condition":"GOOD","packageSize":"MEDIUM",\
 			"attributes":[{"label":"Rozmiar","value":"M"},{"label":"Kolor","value":"Granatowy"},{"label":"Marka","value":"Zara"},{"label":"Model","value":" "}],\
 			"categories":{"olx":{"path":["Moda","Ubrania damskie","Kurtki"],"alternatives":[["Moda","Ubrania męskie","Kurtki"]]},\
@@ -36,6 +36,9 @@ public final class FakeClaude {
 			{"title":"Gratis","price":0,"condition":null,"source":"OLX","url":"https://example.com/3"},\
 			{"title":"Kurtka Zara M","price":80,"condition":null,"source":"OLX","url":"https://example.com/1"}]}""";
 
+	static final String FORM = """
+			{"status":"FILLED","toCheck":["Sprawdź kategorię."]}""";
+
 	private FakeClaude() {
 	}
 
@@ -44,8 +47,10 @@ public final class FakeClaude {
 		switch (args[0]) {
 			case "listing" -> print("success", false, null, "", LISTING);
 			case "offers" -> print("success", false, null, "", OFFERS);
-			// Tells the two kinds of work apart, for the end-to-end tests.
-			case "all" -> print("success", false, null, "", options.contains("Read") ? LISTING : OFFERS);
+			// Tells the kinds of work apart, for the end-to-end tests.
+			case "all" -> print("success", false, null, "",
+					options.contains("--chrome") ? FORM : options.contains("Read") ? LISTING : OFFERS);
+			case "form" -> print("success", false, null, "", FORM);
 			case "echo" -> print("success", false, null, "", describeCall(options));
 			case "incomplete" -> print("success", false, null, "", "{\"title\":\"Kurtka\"}");
 			case "text-only" -> print("success", false, null, "I cannot help with that.", null);

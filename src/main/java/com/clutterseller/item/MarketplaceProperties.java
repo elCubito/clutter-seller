@@ -21,15 +21,19 @@ public record MarketplaceProperties(@NotNull Map<Marketplace, @Valid Form> marke
 
 	/**
 	 * Listing form of one marketplace.
+	 * @param titleMinLength null when there is no such limit, like descriptionMinLength
 	 * @param conditions label of every condition
 	 * @param packageSizes label of every parcel size
 	 * @param validityDays how long a listing lasts; null when unknown, then nothing is marked as expired
 	 */
-	public record Form(@Positive int titleMaxLength, @Positive int descriptionMaxLength,
+	public record Form(@Positive Integer titleMinLength, @Positive int titleMaxLength,
+			@Positive Integer descriptionMinLength, @Positive int descriptionMaxLength,
 			@NotNull Map<ItemCondition, String> conditions, @NotNull Map<PackageSize, String> packageSizes,
 			@Positive Integer validityDays) {
 
 		public Form {
+			titleMinLength = titleMinLength == null ? 1 : titleMinLength;
+			descriptionMinLength = descriptionMinLength == null ? 1 : descriptionMinLength;
 			requireAll(ItemCondition.values(), conditions, "conditions");
 			requireAll(PackageSize.values(), packageSizes, "package-sizes");
 		}
@@ -49,6 +53,16 @@ public record MarketplaceProperties(@NotNull Map<Marketplace, @Valid Form> marke
 
 	public Form form(Marketplace marketplace) {
 		return marketplaces.get(marketplace);
+	}
+
+	/** Length of a title that is enough everywhere. */
+	public int commonTitleMinLength() {
+		return marketplaces.values().stream().mapToInt(Form::titleMinLength).max().orElseThrow();
+	}
+
+	/** Length of a description that is enough everywhere. */
+	public int commonDescriptionMinLength() {
+		return marketplaces.values().stream().mapToInt(Form::descriptionMinLength).max().orElseThrow();
 	}
 
 	/** Length of a title that fits everywhere. */

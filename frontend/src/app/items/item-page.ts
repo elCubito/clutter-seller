@@ -81,6 +81,7 @@ import { StatusBadge } from './status-badge';
         } @else if (current.draft; as draft) {
           @if (current.listings.length > 0) {
             <app-listings-panel
+              [itemId]="current.id"
               [listings]="current.listings"
               [busy]="locked()"
               (published)="publish($event.marketplace, $event.url)"

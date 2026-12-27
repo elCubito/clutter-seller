@@ -11,18 +11,18 @@ import com.clutterseller.item.Marketplace;
  * @param categoryPath suggestion, empty when there is none
  * @param photos in display order
  */
-record ExportPayload(UUID itemId, Marketplace marketplace, String title, String description, BigDecimal price,
+public record ExportPayload(UUID itemId, Marketplace marketplace, String title, String description, BigDecimal price,
 		String condition, String packageSize, List<Attribute> attributes, List<String> categoryPath,
 		List<List<String>> categoryAlternatives, List<Photo> photos) {
 
-	record Attribute(String label, String value) {
+	public record Attribute(String label, String value) {
 	}
 
 	/**
 	 * A photo to download.
 	 * @param url path on this server
 	 */
-	record Photo(String fileName, String url) {
+	public record Photo(String fileName, String url) {
 	}
 
 }

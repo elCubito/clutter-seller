@@ -9,7 +9,7 @@ test('reviews a draft, approves it and records where it was listed', async ({ pa
 
   // The suggested price is filled in by itself.
   await expect(page.getByLabel('Cena (zł)')).toHaveValue('70');
-  await page.getByLabel('Tytuł').fill('x'.repeat(60));
+  await page.getByLabel('Tytuł').fill('x'.repeat(151));
   await expect(page.getByText('Tytuł jest za długi na OLX')).toBeVisible();
   await page.getByLabel('Tytuł').fill(title);
   await page.getByLabel('Cena (zł)').fill('65.5');
@@ -38,6 +38,11 @@ test('reviews a draft, approves it and records where it was listed', async ({ pa
   await page.getByRole('button', { name: 'Popraw opis lub cenę' }).click();
   await expect(page.getByRole('checkbox', { name: 'Vinted' })).not.toBeChecked();
   await page.getByRole('button', { name: 'Zatwierdź do wystawienia' }).click();
+
+  await page.getByRole('button', { name: 'Wystaw na OLX' }).click();
+  await expect(page.getByText('Formularz jest wypełniony.')).toBeVisible();
+  await expect(page.getByText('Sprawdź kategorię.')).toBeVisible();
+  await expectAccessible(page);
 
   const linkField = page.getByLabel('Link do ogłoszenia na OLX');
   await linkField.fill('https://example.com/kurtka');

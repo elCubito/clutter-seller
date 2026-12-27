@@ -5,10 +5,7 @@ import java.util.UUID;
 
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.photo.PhotoService;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -48,11 +45,6 @@ class ExportController {
 	@GetMapping(path = "/{id}/photos/{photoId}", produces = MediaType.IMAGE_JPEG_VALUE)
 	byte[] photo(@PathVariable UUID id, @PathVariable UUID photoId) {
 		return photoService.loadScaled(id, photoId, PHOTO_MAX_DIMENSION);
-	}
-
-	@ExceptionHandler
-	ProblemDetail handle(NotPendingException e) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
 	}
 
 }

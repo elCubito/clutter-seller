@@ -1,7 +1,10 @@
 # Saving the forms of OLX and Vinted
 
+> Needed only for Vinted, or if the old extension in `extension/` is ever developed again. The values of OLX have already
+> been read from its form, and Claude in Chrome fills it in without a saved copy.
+
 The extension finds fields by their labels. The labels in `extension/src/content/forms/` and the limits and names in
-`clutter.marketplaces` (`src/main/resources/application.yml`) are assumptions until they are checked against the
+`clutter.marketplaces` (`src/main/resources/application.yml`) are, except for OLX, assumptions until checked against the
 real forms. This takes a saved copy of each form, made by hand.
 
 1. Log in, open the "add listing" form and pick a category, so that all the fields appear. Do not enter anything

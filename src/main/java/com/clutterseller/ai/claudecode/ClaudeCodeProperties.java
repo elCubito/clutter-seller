@@ -3,6 +3,7 @@ package com.clutterseller.ai.claudecode;
 import java.time.Duration;
 import java.util.List;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -17,16 +18,20 @@ import org.springframework.validation.annotation.Validated;
  * @param model alias or full name of the model
  * @param timeout limit for a single run
  * @param maxTurns limit of steps in a single run
+ * @param browser limits of a run that operates the browser
  */
 @Validated
 @ConfigurationProperties("clutter.ai.claude-code")
 record ClaudeCodeProperties(@NotEmpty List<String> command, String oauthToken, @NotBlank String model,
-		@NotNull Duration timeout, @Positive int maxTurns) {
+		@NotNull Duration timeout, @Positive int maxTurns, @NotNull @Valid Browser browser) {
+
+	record Browser(@NotNull Duration timeout, @Positive int maxTurns) {
+	}
 
 	@Override
 	public String toString() {
 		return "ClaudeCodeProperties[command=" + command + ", oauthToken=***, model=" + model + ", timeout=" + timeout
-				+ ", maxTurns=" + maxTurns + "]";
+				+ ", maxTurns=" + maxTurns + ", browser=" + browser + "]";
 	}
 
 }

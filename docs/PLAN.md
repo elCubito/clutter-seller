@@ -98,7 +98,16 @@ Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i ko
 - Instalacja, uruchomienie, aktualizacja i backup (aplikacja na NAS-ie i rozszerzenie), z odnośnikiem do `docs/DEPLOY-SYNOLOGY.md`
 **Gotowe:** da się zainstalować, zaktualizować i odtworzyć aplikację z backupu, idąc krok po kroku za README.
 
+## Etap 12 – Wystawianie z aplikacji przez Claude w Chrome
+Zastępuje etapy 7–8 (własne rozszerzenie), jeśli sprawdzi się na obu serwisach.
+- Przycisk "Wystaw na OLX": aplikacja uruchamia Claude Code z dostępem do Chrome, który wypełnia formularz i zostawia go do sprawdzenia; granice w CLAUDE.md
+- Limity i stany OLX z prawdziwego formularza
+- Uruchamianie aplikacji ikoną na Windows
+- Potem: Vinted (`prompts/form-vinted.md`, limity i stany z formularza), usunięcie `extension/`
+**Gotowe:** testy z fake procesem i na lokalnej atrapie formularza; właściciel wystawił przyciskiem prawdziwy przedmiot.
+
 ## Wersja 2 (później)
+- Wypełnianie formularzy, gdy aplikacja działa na NAS-ie (mały program pomocniczy na PC)
 - Automatyczne ponowienie dla `RATE_LIMITED`
 - Kolejni dostawcy AI (Anthropic API przez Spring AI, OpenAI, Gemini, Ollama)
 - HTTPS w LAN (pełna PWA)
