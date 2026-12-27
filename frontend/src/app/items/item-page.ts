@@ -1,5 +1,5 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
-import { Component, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, input, linkedSignal, signal, viewChild } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, Observable, of, switchMap } from 'rxjs';
 import { autoReload } from '../core/auto-reload';
@@ -64,7 +64,7 @@ import { StatusBadge } from './status-badge';
           <app-photo-strip
             [itemId]="current.id"
             [photos]="current.photos"
-            [busy]="busy() || item.isLoading()"
+            [busy]="locked()"
             (reordered)="reorder($event)"
           />
         </section>
@@ -75,14 +75,14 @@ import { StatusBadge } from './status-badge';
             [item]="current"
             [limits]="limits.hasValue() ? limits.value() : []"
             [suggestedPrice]="suggestedPrice()"
-            [busy]="busy()"
+            [busy]="locked()"
             (submitted)="review($event)"
           />
         } @else if (current.draft; as draft) {
           @if (current.listings.length > 0) {
             <app-listings-panel
               [listings]="current.listings"
-              [busy]="busy()"
+              [busy]="locked()"
               (published)="publish($event.marketplace, $event.url)"
             />
           }
@@ -102,16 +102,16 @@ import { StatusBadge } from './status-badge';
         }
         <div class="row">
           @if (current.status === 'APPROVED') {
-            <button type="button" [disabled]="busy()" (click)="reopen()">
+            <button type="button" [disabled]="locked()" (click)="reopen()">
               Popraw opis lub cenę
             </button>
           }
           @if (current.status === 'READY_FOR_REVIEW' || current.status === 'GENERATION_FAILED') {
-            <button type="button" [disabled]="busy()" (click)="generate()">
+            <button type="button" [disabled]="locked()" (click)="generate()">
               {{ current.draft ? 'Wygeneruj ponownie' : 'Spróbuj ponownie' }}
             </button>
           }
-          <button type="button" class="danger" [disabled]="busy()" (click)="delete()">
+          <button type="button" class="danger" [disabled]="locked()" (click)="delete()">
             Usuń przedmiot
           </button>
         </div>
@@ -144,6 +144,8 @@ export class ItemPage {
   protected readonly limits = this.api.marketplaces();
   protected readonly suggestedPrice = signal<number | null>(null);
   protected readonly busy = signal(false);
+  /** Until the page shows the result of an action, the next one would work on outdated data. */
+  protected readonly locked = computed(() => this.busy() || this.item.isLoading());
   protected readonly saved = signal(false);
   protected readonly actionError = signal('');
   protected readonly errorMessage = errorMessage;
@@ -151,6 +153,7 @@ export class ItemPage {
   protected readonly isWaitingForAi = isWaitingForAi;
 
   private readonly form = viewChild(DraftForm);
+  private deleted = false;
 
   constructor() {
     autoReload(this.item, (item) => refreshDelay(item.status));
@@ -158,7 +161,11 @@ export class ItemPage {
 
   /** Used by the router. */
   confirmLeaving(): boolean {
-    return !this.form()?.dirty || confirm('Masz niezapisane zmiany. Wyjść bez zapisywania?');
+    return (
+      this.deleted ||
+      !this.form()?.dirty ||
+      confirm('Masz niezapisane zmiany. Wyjść bez zapisywania?')
+    );
   }
 
   protected warnBeforeUnload(event: BeforeUnloadEvent): void {
@@ -167,13 +174,13 @@ export class ItemPage {
     }
   }
 
-  protected review({ draft, price, marketplaces }: Review): void {
+  protected review({ marketplaces, ...edited }: Review): void {
     const id = this.id();
     this.run(
-      this.api.edit(id, draft, price).pipe(
-        switchMap(() => {
+      this.api.edit(id, edited).pipe(
+        switchMap(({ version }) => {
           // Stored even if the approval fails.
-          this.form()?.markSaved();
+          this.form()?.markSaved(version);
           return marketplaces ? this.api.approve(id, marketplaces) : of(undefined);
         }),
       ),
@@ -209,7 +216,7 @@ export class ItemPage {
   protected delete(): void {
     if (confirm('Usunąć przedmiot razem ze zdjęciami? Tego nie da się cofnąć.')) {
       this.run(this.api.delete(this.id()), () => {
-        this.form()?.markSaved();
+        this.deleted = true;
         this.router.navigate(['/items']);
       });
     }

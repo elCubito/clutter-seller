@@ -1,11 +1,13 @@
 import { Component, computed, effect, inject, input, OnInit, output, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import {
+  AbstractControl,
   FormArray,
   FormControl,
   FormGroup,
   NonNullableFormBuilder,
   ReactiveFormsModule,
+  ValidationErrors,
   Validators,
 } from '@angular/forms';
 import { map, merge, startWith } from 'rxjs';
@@ -23,6 +25,8 @@ const PATH_SEPARATOR = ' > ';
 
 /** What the user decided during the review. */
 export interface Review {
+  /** Version of the item the form was filled from. */
+  version: number;
   draft: Draft;
   price: number | null;
   /** Present when the user approves the item, absent when they only save it. */
@@ -30,6 +34,17 @@ export interface Review {
 }
 
 type AttributeGroup = FormGroup<{ label: FormControl<string>; value: FormControl<string> }>;
+
+/** Attributes are stored by name, so a repeated or half-filled one would silently disappear. */
+function completeAndUnique(control: AbstractControl): ValidationErrors | null {
+  const rows = (control as FormArray<AttributeGroup>)
+    .getRawValue()
+    .map(({ label, value }) => [label.trim().toLocaleLowerCase('pl'), value.trim()]);
+  const labels = rows.map(([label]) => label).filter(Boolean);
+  return rows.some(([label, value]) => !label !== !value) || new Set(labels).size < labels.length
+    ? { attributes: true }
+    : null;
+}
 
 /** Form for reviewing a draft. Fills itself from the item only once, so a reload does not undo any typing. */
 @Component({
@@ -60,10 +75,15 @@ export class DraftForm implements OnInit {
       Validators.max(99_999_999),
       Validators.pattern(/^\d+(\.\d{1,2})?$/),
     ]),
-    attributes: this.builder.array<AttributeGroup>([]),
+    attributes: this.builder.array<AttributeGroup>([], completeAndUnique),
     categories: this.builder.group({ OLX: '', VINTED: '' }),
     marketplaces: this.builder.group({ OLX: true, VINTED: true }),
   });
+
+  /** Not taken from the item: its later versions may contain changes this form does not show. */
+  private version = 0;
+  /** The suggested price put in by the form itself, as opposed to one decided by the user. */
+  private filledPrice: number | null = null;
 
   private readonly value = toSignal(
     merge(this.form.valueChanges, this.form.statusChanges).pipe(
@@ -74,6 +94,8 @@ export class DraftForm implements OnInit {
   );
 
   protected readonly attempted = signal(false);
+  /** Only the approval needs a price and a marketplace. */
+  protected readonly attemptedApproval = signal(false);
   protected readonly title = computed(() => this.value().title);
   protected readonly description = computed(() => this.value().description);
   protected readonly selected = computed(() =>
@@ -104,14 +126,17 @@ export class DraftForm implements OnInit {
     effect(() => {
       const suggested = this.suggestedPrice();
       const { price } = this.form.controls;
-      if (suggested !== null && price.value === null && price.pristine) {
+      const untouched = price.value === null || price.value === this.filledPrice;
+      if (suggested !== null && price.pristine && untouched) {
         price.setValue(suggested);
+        this.filledPrice = suggested;
       }
     });
   }
 
   ngOnInit(): void {
-    const { draft, price, listings } = this.item();
+    const { version, draft, price, listings } = this.item();
+    this.version = version;
     if (!draft) {
       throw new Error('There is nothing to review without a draft');
     }
@@ -144,7 +169,9 @@ export class DraftForm implements OnInit {
   }
 
   /** Call after the changes have been stored. */
-  markSaved(): void {
+  markSaved(version: number): void {
+    this.version = version;
+    this.filledPrice = null;
     this.form.markAsPristine();
   }
 
@@ -169,11 +196,13 @@ export class DraftForm implements OnInit {
 
   protected submit(approve: boolean): void {
     this.attempted.set(true);
+    this.attemptedApproval.set(approve);
     const { price } = this.form.controls;
     if (this.form.invalid || (approve && (price.value === null || this.selected().length === 0))) {
       return;
     }
     this.submitted.emit({
+      version: this.version,
       draft: this.toDraft(),
       price: price.value,
       ...(approve ? { marketplaces: this.selected() } : {}),

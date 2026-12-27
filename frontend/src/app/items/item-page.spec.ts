@@ -14,6 +14,7 @@ describe('ItemPage', () => {
     fixture.componentRef.setInput('id', '1');
     const item = (...ids: string[]) => ({
       id: '1',
+      version: 0,
       status: 'GENERATION_FAILED',
       note: null,
       createdAt: '2026-01-01T10:00:00Z',

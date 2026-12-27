@@ -62,7 +62,9 @@ class ReviewAndExportIntegrationTest {
 
 	@Test
 	void storesEditedDraftAndPrice() {
-		assertThat(edit(id, "\"49.99\"")).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(edit(id, "\"49.99\"")).hasStatusOk()
+				.bodyJson().extractingPath("$.version").convertTo(Long.class)
+				.satisfies(version -> assertThat(version).isEqualTo(itemService.get(id).version()));
 
 		ItemDetails item = itemService.get(id);
 		assertThat(item.price()).isEqualTo("49.99");
@@ -80,7 +82,7 @@ class ReviewAndExportIntegrationTest {
 	void rejectsDraftWithoutTitle() {
 		String draft = JsonMapper.shared().writeValueAsString(Drafts.JACKET).replace(Drafts.JACKET.title(), " ");
 
-		assertThat(send("PUT", "/api/items/" + id + "/draft", "{\"draft\":" + draft + ",\"price\":10}"))
+		assertThat(send("PUT", "/api/items/" + id + "/draft", "{\"version\":" + itemService.get(id).version() + ",\"draft\":" + draft + ",\"price\":10}"))
 				.hasStatus(HttpStatus.BAD_REQUEST);
 	}
 
@@ -100,7 +102,17 @@ class ReviewAndExportIntegrationTest {
 
 		assertThat(mvc.delete().uri("/api/items/{id}/approval", id)).hasStatus(HttpStatus.NO_CONTENT);
 
-		assertThat(edit(id, "20")).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(edit(id, "20")).hasStatusOk();
+	}
+
+	@Test
+	void doesNotOverwriteChangesMadeSinceTheFormWasOpened() {
+		long opened = itemService.get(id).version();
+		assertThat(edit(id, opened, "20")).hasStatusOk();
+
+		assertThat(edit(id, opened, "30")).hasStatus(HttpStatus.CONFLICT);
+
+		assertThat(itemService.get(id).price()).isEqualByComparingTo("20");
 	}
 
 	@Test
@@ -207,8 +219,12 @@ class ReviewAndExportIntegrationTest {
 	}
 
 	private MvcTestResult edit(UUID itemId, String price) {
+		return edit(itemId, itemService.get(itemId).version(), price);
+	}
+
+	private MvcTestResult edit(UUID itemId, long version, String price) {
 		return send("PUT", "/api/items/" + itemId + "/draft",
-				"{\"draft\":" + JsonMapper.shared().writeValueAsString(Drafts.JACKET) + ",\"price\":" + price + "}");
+				"{\"version\":" + version + ",\"draft\":" + JsonMapper.shared().writeValueAsString(Drafts.JACKET) + ",\"price\":" + price + "}");
 	}
 
 	private MvcTestResult approve(UUID itemId, String marketplaces) {

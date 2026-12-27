@@ -62,3 +62,23 @@ test('asks before leaving unsaved changes', async ({ page }) => {
   await page.getByRole('link', { name: '+ Nowy' }).click();
   await expect(page.getByRole('heading', { name: 'Nowy przedmiot' })).toBeVisible();
 });
+
+test('does not overwrite changes made on another device', async ({ page, context }) => {
+  await addItem(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await other.getByLabel('Tytuł').fill('Poprawione na telefonie');
+  await other.getByRole('button', { name: 'Zapisz na później' }).click();
+  await expect(other.getByText('Zapisano.')).toBeVisible();
+  // The form can be saved again and again.
+  await other.getByLabel('Tytuł').fill('Poprawione dwa razy');
+  await other.getByRole('button', { name: 'Zapisz na później' }).click();
+  await expect(other.getByText('Zapisano.')).toBeVisible();
+
+  await page.getByLabel('Opis').fill('Stary formularz');
+  await page.getByRole('button', { name: 'Zapisz na później' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('zmienił się w międzyczasie');
+  await other.reload();
+  await expect(other.getByLabel('Tytuł')).toHaveValue('Poprawione dwa razy');
+});

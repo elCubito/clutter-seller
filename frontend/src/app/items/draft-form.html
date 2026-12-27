@@ -1,4 +1,9 @@
-<form class="card stack" [formGroup]="form" (ngSubmit)="submit(true)">
+<form
+  class="card stack"
+  [formGroup]="form"
+  [attr.inert]="busy() ? '' : null"
+  (ngSubmit)="submit(true)"
+>
   <h2>Sprawdź i popraw</h2>
 
   <div>
@@ -39,7 +44,10 @@
         inputmode="decimal"
         formControlName="price"
       />
-      @if (attempted() && (form.controls.price.invalid || form.controls.price.value === null)) {
+      @if (
+        (attempted() && form.controls.price.invalid) ||
+        (attemptedApproval() && form.controls.price.value === null)
+      ) {
         <p class="invalid" role="alert">Podaj cenę większą od zera, najwyżej z groszami.</p>
       }
     </div>
@@ -84,6 +92,11 @@
         </button>
       </div>
     }
+    @if (attempted() && attributes.invalid) {
+      <p class="invalid" role="alert">
+        Każda cecha musi mieć nazwę i wartość, a nazwy nie mogą się powtarzać.
+      </p>
+    }
     <button type="button" (click)="addAttribute()">+ Dodaj cechę</button>
   </fieldset>
 
@@ -116,7 +129,7 @@
         </label>
       }
     </div>
-    @if (attempted() && selected().length === 0) {
+    @if (attemptedApproval() && selected().length === 0) {
       <p class="invalid" role="alert">Wybierz przynajmniej jeden serwis.</p>
     }
   </fieldset>

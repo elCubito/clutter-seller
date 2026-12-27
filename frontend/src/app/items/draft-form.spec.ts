@@ -15,6 +15,7 @@ const listing = (overrides: Partial<Listing>): Listing => ({
 
 const item = (overrides: Partial<ItemDetails> = {}): ItemDetails => ({
   id: '1',
+  version: 3,
   status: 'READY_FOR_REVIEW',
   failureReason: null,
   note: null,
@@ -68,7 +69,9 @@ describe('DraftForm', () => {
 
     button('Zatwierdź').click();
 
-    expect(reviews).toEqual([{ draft: item().draft, price: 70, marketplaces: ['OLX', 'VINTED'] }]);
+    expect(reviews).toEqual([
+      { version: 3, draft: item().draft, price: 70, marketplaces: ['OLX', 'VINTED'] },
+    ]);
   });
 
   it('does not replace a price the user has set or cleared', async () => {
@@ -81,6 +84,38 @@ describe('DraftForm', () => {
     expect(field('#price').value).toBe('');
   });
 
+  it('follows a new suggestion as long as nobody has decided on the price', async () => {
+    await show(item(), 70);
+    fixture.componentRef.setInput('suggestedPrice', 120);
+    await fixture.whenStable();
+    expect(field('#price').value).toBe('120');
+
+    fixture.componentInstance.markSaved(4);
+    fixture.componentRef.setInput('suggestedPrice', 90);
+    await fixture.whenStable();
+    expect(field('#price').value).toBe('120');
+    button('Zapisz').click();
+    expect(reviews[0].version).toBe(4);
+  });
+
+  it.each([
+    ['marka', 'Nike'],
+    ['Kolor', ''],
+    ['', 'Biały'],
+  ])('does not lose attribute "%s: %s" silently', async (label, value) => {
+    await show(item(), 70);
+    button('Dodaj cechę').click();
+    await fixture.whenStable();
+    await type('[aria-label="Nazwa cechy 3"]', label);
+    await type('[aria-label="Wartość cechy 3"]', value);
+
+    button('Zapisz').click();
+    await fixture.whenStable();
+
+    expect(reviews).toEqual([]);
+    expect(element().textContent).toContain('Każda cecha musi mieć nazwę i wartość');
+  });
+
   it('saves without a price but does not approve', async () => {
     await show(item());
 
@@ -90,7 +125,7 @@ describe('DraftForm', () => {
     expect(element().textContent).toContain('Podaj cenę');
 
     button('Zapisz').click();
-    expect(reviews).toEqual([{ draft: item().draft, price: null }]);
+    expect(reviews).toEqual([{ version: 3, draft: item().draft, price: null }]);
   });
 
   it.each(['0', '-1', '10.999'])('rejects price %s', async (price) => {

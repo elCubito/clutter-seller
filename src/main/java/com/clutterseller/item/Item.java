@@ -284,6 +284,11 @@ public class Item {
 		return id;
 	}
 
+	/** Grows with every stored change. */
+	long getVersion() {
+		return version == null ? 0 : version;
+	}
+
 	public ItemStatus getStatus() {
 		return status;
 	}

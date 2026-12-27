@@ -12,7 +12,7 @@ import com.clutterseller.photo.PhotoDetails;
  * Everything about one item; photos in display order, main photo first. {@code draft} is null until AI generates it,
  * {@code price} until the owner sets it.
  */
-public record ItemDetails(UUID id, ItemStatus status, FailureReason failureReason, String note, Draft draft,
+public record ItemDetails(UUID id, long version, ItemStatus status, FailureReason failureReason, String note, Draft draft,
 		BigDecimal price, Instant createdAt, Instant updatedAt, List<PhotoDetails> photos, List<ListingDetails> listings) {
 
 	/**
@@ -30,7 +30,7 @@ public record ItemDetails(UUID id, ItemStatus status, FailureReason failureReaso
 						listing.getUrl(), listing.getListedAt(), listing.getClosedAt(), listing.getCloseReason(),
 						listing.getSoldPrice()))
 				.toList();
-		return new ItemDetails(item.getId(), item.getStatus(), item.getFailureReason().orElse(null),
+		return new ItemDetails(item.getId(), item.getVersion(), item.getStatus(), item.getFailureReason().orElse(null),
 				item.getNote().orElse(null), item.getDraft().orElse(null), item.getPrice().orElse(null),
 				item.getCreatedAt(), item.getUpdatedAt(), photos, listings);
 	}

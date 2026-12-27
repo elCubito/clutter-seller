@@ -76,9 +76,8 @@ class ItemController {
 	}
 
 	@PutMapping("/{id}/draft")
-	@ResponseStatus(HttpStatus.NO_CONTENT)
-	void edit(@PathVariable UUID id, @Valid @RequestBody DraftUpdate update) {
-		itemService.edit(id, update.draft(), update.price());
+	DraftVersion edit(@PathVariable UUID id, @Valid @RequestBody DraftUpdate update) {
+		return new DraftVersion(itemService.edit(id, update.version(), update.draft(), update.price()));
 	}
 
 	@PostMapping("/{id}/approval")
@@ -100,8 +99,15 @@ class ItemController {
 		itemService.reorderPhotos(id, order.photoIds());
 	}
 
-	/** The price may be missing until the item is approved. */
-	record DraftUpdate(@NotNull Draft draft, @Positive @Digits(integer = 8, fraction = 2) BigDecimal price) {
+	/**
+	 * {@code version} is the one the edited draft was loaded with. The price may be missing until the item is approved.
+	 */
+	record DraftUpdate(@NotNull Long version, @NotNull Draft draft,
+			@Positive @Digits(integer = 8, fraction = 2) BigDecimal price) {
+	}
+
+	/** To be sent with the next edit. */
+	record DraftVersion(long version) {
 	}
 
 	record Approval(@NotNull Set<@NotNull Marketplace> marketplaces) {

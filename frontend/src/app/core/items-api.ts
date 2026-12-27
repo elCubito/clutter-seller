@@ -85,6 +85,7 @@ export interface MarketplaceLimits {
 
 export interface ItemDetails {
   id: string;
+  version: number;
   status: ItemStatus;
   failureReason: FailureReason | null;
   note: string | null;
@@ -168,8 +169,12 @@ export class ItemsApi {
     return httpResource<MarketplaceLimits[]>(() => '/api/marketplaces', { defaultValue: [] });
   }
 
-  edit(id: string, draft: Draft, price: number | null): Observable<void> {
-    return this.http.put<void>(`${ITEMS}/${id}/draft`, { draft, price });
+  /** Fails with 409 when the item has changed since the given version; returns the new one. */
+  edit(
+    id: string,
+    edited: { version: number; draft: Draft; price: number | null },
+  ): Observable<{ version: number }> {
+    return this.http.put<{ version: number }>(`${ITEMS}/${id}/draft`, edited);
   }
 
   approve(id: string, marketplaces: Marketplace[]): Observable<void> {

@@ -11,6 +11,7 @@ import com.clutterseller.photo.PhotoDetails;
 import com.clutterseller.photo.PhotoService;
 import com.clutterseller.photo.ProcessedPhoto;
 import org.springframework.core.io.InputStreamSource;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -77,10 +78,18 @@ public class ItemService {
 
 	/**
 	 * Stores the draft and the price edited by the owner.
+	 * @param version the version the edited data comes from; if the item has changed since, nothing is overwritten
+	 * @return the new version
+	 * @throws OptimisticLockingFailureException if the item has changed since that version
 	 */
 	@Transactional
-	public void edit(UUID id, Draft draft, BigDecimal price) {
-		find(id).edit(draft, price, clock.instant());
+	public long edit(UUID id, long version, Draft draft, BigDecimal price) {
+		Item item = find(id);
+		if (item.getVersion() != version) {
+			throw new OptimisticLockingFailureException("Item %s has changed since version %d".formatted(id, version));
+		}
+		item.edit(draft, price, clock.instant());
+		return items.saveAndFlush(item).getVersion();
 	}
 
 	@Transactional
