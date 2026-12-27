@@ -22,6 +22,7 @@
 
 	<properties>
 		<java.version>25</java.version>
+		<metadata-extractor.version>2.22.0</metadata-extractor.version>
 	</properties>
 
 	<dependencies>
@@ -44,6 +45,12 @@
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
+		</dependency>
+		<!-- Reads the EXIF orientation of uploaded photos; the JDK has no EXIF parser -->
+		<dependency>
+			<groupId>com.drewnoakes</groupId>
+			<artifactId>metadata-extractor</artifactId>
+			<version>${metadata-extractor.version}</version>
 		</dependency>
 		<dependency>
 			<groupId>org.flywaydb</groupId>

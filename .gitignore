@@ -14,6 +14,9 @@ replay_pid*
 *.jar
 *.war
 
+# Photos uploaded during local development
+/data/
+
 # IDEs and local tooling
 .idea/
 *.iml

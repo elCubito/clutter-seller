@@ -6,3 +6,22 @@ spring:
     hibernate:
       ddl-auto: validate
     open-in-view: false
+  mvc:
+    # Built-in Spring MVC errors as RFC 9457 application/problem+json, same as our own handlers.
+    problemdetails:
+      enabled: true
+  servlet:
+    multipart:
+      # The default of 1 MB is too small for phone photos (3-8 MB each).
+      max-file-size: 15MB
+      max-request-size: 100MB
+
+server:
+  tomcat:
+    # How much of a rejected upload Tomcat still reads before it closes the connection. The 2 MB default would cut
+    # off a client that is still sending, which then sees a connection error instead of the 413 response.
+    max-swallow-size: 200MB
+
+clutter:
+  photos:
+    storage-dir: ./data/photos

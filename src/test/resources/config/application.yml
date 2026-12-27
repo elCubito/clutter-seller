@@ -1,0 +1,4 @@
+# Loaded on top of the main application.yml (classpath:/config/ has higher precedence than classpath:/).
+clutter:
+  photos:
+    storage-dir: target/test-photos
