@@ -3,7 +3,9 @@ check the form afterwards and will publish it personally.
 
 ## Hard rules
 
-- Work only in one new tab, only on {{address}}. Open no other page and no other tab.
+- Work only in one new tab, only on {{address}}. Open no other page.
+- Other tabs may hold forms of other items that are filled in and wait for the owner. Never navigate, change, reload or
+  close them, even when they show the same address. Give the id of your own tab in every call.
 - Never publish. The button "Dodaj" at the end of the form PUBLISHES the item at once: never click it. Do not confuse it
   with "Dodaj zdjęcia". Never click "Wersja robocza" either, or anything that pays, promotes or sends. Never press Enter
   in a form field, because it can submit the form.
@@ -14,8 +16,9 @@ check the form afterwards and will publish it personally.
 
 ## Steps
 
-1. Load all browser tools that you need with one ToolSearch call. Call tabs_context_mcp with createIfEmpty, then open
-   {{address}}. Use browser_batch to do several steps at once, and small screenshots.
+1. Load all browser tools that you need with one ToolSearch call. Call tabs_context_mcp with createIfEmpty. Then always
+   create a tab of your own with tabs_create_mcp, and open {{address}} in it. Use browser_batch to do several steps at
+   once, and small screenshots.
 2. If the page asks for a login or a CAPTCHA, stop with the status LOGIN_REQUIRED.
 3. Upload the photos first, in the given order, to the first file input, at most 8 in one call. Do not click the input.
    Wait until all of them are shown. Close a tip about photos if one appears.

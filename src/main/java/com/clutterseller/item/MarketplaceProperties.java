@@ -35,6 +35,11 @@ public record MarketplaceProperties(@NotNull Map<Marketplace, @Valid Form> marke
 			requireAll(ItemCondition.values(), conditions, "conditions");
 		}
 
+		/** Whether the texts are long enough. Too long ones can be shortened. */
+		boolean accepts(Draft draft) {
+			return draft.title().length() >= titleMinLength && draft.description().length() >= descriptionMinLength;
+		}
+
 	}
 
 	public MarketplaceProperties {

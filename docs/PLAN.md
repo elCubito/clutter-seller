@@ -89,6 +89,13 @@ Zastępuje własne rozszerzenie (etapy 6–8); sprawdzone przez właściciela na
 - Usunięcie `extension/` i API eksportu
 **Gotowe:** testy z fake procesem i na lokalnej atrapie formularza; właściciel wystawił przyciskiem prawdziwy przedmiot.
 
+## Etap 13 – Wystawianie wielu rzeczy z telefonu
+- Wybór serwisów przy wysyłaniu zdjęć; opis i cena od AI bez wcześniejszego przeglądu, przedmiot bez ceny lub ze zbyt krótkim opisem czeka na właściciela
+- Trwała kolejka formularzy: jeden po drugim, każdy w osobnej karcie; wstrzymanie i wznowienie
+- Ekran "Formularze": do sprawdzenia, uwagi, pola na linki
+- Windows nie zasypia w trakcie pracy
+**Gotowe:** testy kolejki; cztery formularze pod rząd na lokalnych atrapach, każdy w swojej karcie; próba właściciela na prawdziwych serwisach.
+
 ## Wersja 2 (później)
 - Wypełnianie formularzy, gdy aplikacja działa na NAS-ie (mały program pomocniczy na PC)
 - Automatyczne ponowienie dla `RATE_LIMITED`

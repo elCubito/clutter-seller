@@ -10,6 +10,7 @@ import java.util.UUID;
 import com.clutterseller.photo.PhotoDetails;
 import com.clutterseller.photo.PhotoService;
 import com.clutterseller.photo.ProcessedPhoto;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.InputStreamSource;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
@@ -27,25 +28,38 @@ public class ItemService {
 
 	private final PhotoService photoService;
 
+	private final MarketplaceProperties marketplaces;
+
+	private final ApplicationEventPublisher events;
+
 	private final TransactionTemplate transaction;
 
 	private final Clock clock;
 
-	ItemService(ItemRepository items, PhotoService photoService, TransactionTemplate transaction, Clock clock) {
+	ItemService(ItemRepository items, PhotoService photoService, MarketplaceProperties marketplaces,
+			ApplicationEventPublisher events, TransactionTemplate transaction, Clock clock) {
 		this.items = items;
 		this.photoService = photoService;
+		this.marketplaces = marketplaces;
+		this.events = events;
 		this.transaction = transaction;
 		this.clock = clock;
 	}
 
+	/** Creates an item that the owner will review. */
+	public ItemDetails create(String note, List<? extends InputStreamSource> uploads) {
+		return create(note, Set.of(), uploads);
+	}
+
 	/**
 	 * Creates an item with photos in the given order; the first one becomes the main photo.
+	 * @param wanted marketplaces where to list it without waiting for a review; may be empty
 	 */
-	public ItemDetails create(String note, List<? extends InputStreamSource> uploads) {
+	public ItemDetails create(String note, Set<Marketplace> wanted, List<? extends InputStreamSource> uploads) {
 		// Deliberately not @Transactional: decoding photos takes seconds and must not hold a database connection.
 		List<ProcessedPhoto> processedPhotos = photoService.process(uploads);
 		return transaction.execute(status -> {
-			Item item = items.save(new Item(note, clock.instant()));
+			Item item = items.save(new Item(note, wanted, clock.instant()));
 			return ItemDetails.of(item, photoService.store(item.getId(), processedPhotos));
 		});
 	}
@@ -67,6 +81,16 @@ public class ItemService {
 	}
 
 	/**
+	 * Returns all items with the given status, oldest first.
+	 */
+	@Transactional(readOnly = true)
+	public List<ItemDetails> findAllDetails(ItemStatus status) {
+		List<Item> found = items.findByStatusOrderByCreatedAt(status);
+		Map<UUID, List<PhotoDetails>> photos = photoService.findByItems(found.stream().map(Item::getId).toList());
+		return found.stream().map(item -> ItemDetails.of(item, photos.getOrDefault(item.getId(), List.of()))).toList();
+	}
+
+	/**
 	 * Stores the draft and the price edited by the owner.
 	 * @param version the version the edited data comes from; if the item has changed since, nothing is overwritten
 	 * @return the new version
@@ -84,7 +108,19 @@ public class ItemService {
 
 	@Transactional
 	public void approve(UUID id, Set<Marketplace> marketplaces) {
-		find(id).approve(marketplaces, clock.instant());
+		events.publishEvent(new ItemApproved(id, find(id).approve(marketplaces, clock.instant())));
+	}
+
+	/**
+	 * Approves an item that the owner wanted to be listed without a review, unless there is something to decide.
+	 * @param suggestedPrice null when unknown
+	 */
+	@Transactional
+	public void approveAsWanted(UUID id, BigDecimal suggestedPrice) {
+		Set<Marketplace> approved = find(id).approveAsWanted(suggestedPrice, marketplaces, clock.instant());
+		if (!approved.isEmpty()) {
+			events.publishEvent(new ItemApproved(id, approved));
+		}
 	}
 
 	/**

@@ -4,16 +4,18 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.clutterseller.photo.PhotoDetails;
 
 /**
  * Everything about one item; photos in display order, main photo first. {@code draft} is null until AI generates it,
- * {@code price} until the owner sets it.
+ * {@code price} until the owner sets it. {@code wantedMarketplaces} are those where the item will be listed without a
+ * review; empty after the approval.
  */
 public record ItemDetails(UUID id, long version, ItemStatus status, FailureReason failureReason, String note, Draft draft,
-		BigDecimal price, Instant createdAt, Instant updatedAt, List<PhotoDetails> photos, List<ListingDetails> listings) {
+		BigDecimal price, Set<Marketplace> wantedMarketplaces, Instant createdAt, Instant updatedAt, List<PhotoDetails> photos, List<ListingDetails> listings) {
 
 	/**
 	 * Presence on one selected marketplace. {@code url} and {@code listedAt} are null until published there,
@@ -31,7 +33,7 @@ public record ItemDetails(UUID id, long version, ItemStatus status, FailureReaso
 						listing.getSoldPrice()))
 				.toList();
 		return new ItemDetails(item.getId(), item.getVersion(), item.getStatus(), item.getFailureReason().orElse(null),
-				item.getNote().orElse(null), item.getDraft().orElse(null), item.getPrice().orElse(null),
+				item.getNote().orElse(null), item.getDraft().orElse(null), item.getPrice().orElse(null), item.getWantedMarketplaces(),
 				item.getCreatedAt(), item.getUpdatedAt(), photos, listings);
 	}
 

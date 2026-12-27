@@ -9,9 +9,9 @@ import {
   ItemDetails,
   ItemsApi,
   Marketplace,
-  refreshDelay,
+  itemRefreshDelay,
 } from '../core/items-api';
-import { AI_FAILURES } from '../core/labels';
+import { AI_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
 import { ListingsApi } from '../core/listings-api';
 import { DraftForm, Review } from './draft-form';
 import { DraftView } from './draft-view';
@@ -73,6 +73,13 @@ import { StatusBadge } from './status-badge';
         </section>
 
         @if (current.status === 'READY_FOR_REVIEW') {
+          @if (current.wantedMarketplaces.length > 0) {
+            <p class="notice" role="status">
+              Gdy tylko będzie znana cena, formularze ({{ names(current.wantedMarketplaces) }})
+              zaczną wypełniać się same. Jeśli cena się nie znajdzie albo tytuł lub opis jest za
+              krótki, uzupełnij je tutaj i zatwierdź.
+            </p>
+          }
           <app-price-card [itemId]="current.id" (suggested)="suggestedPrice.set($event)" />
           <app-draft-form
             [item]="current"
@@ -163,13 +170,18 @@ export class ItemPage {
   protected readonly actionError = signal('');
   protected readonly errorMessage = errorMessage;
   protected readonly failures = AI_FAILURES;
+  protected readonly names = (marketplaces: Marketplace[]) =>
+    marketplaces.map((marketplace) => MARKETPLACE_LABELS[marketplace]).join(', ');
   protected readonly isWaitingForAi = isWaitingForAi;
 
   private readonly form = viewChild(DraftForm);
   private deleted = false;
 
   constructor() {
-    autoReload(this.item, (item) => refreshDelay(item.status));
+    autoReload(this.item, (item) =>
+      // Reloading could replace the form together with changes that are not saved yet.
+      this.form()?.dirty ? null : itemRefreshDelay(item),
+    );
   }
 
   /** Used by the router. */

@@ -5,7 +5,10 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.clutterseller.item.Draft;
 import com.clutterseller.item.DraftGenerated;
@@ -70,10 +73,18 @@ public class PriceResearchService {
 				.map(research -> new PriceJob(research.getItemId(), itemService.get(research.getItemId()).draft()));
 	}
 
-	/** Stores the result; does nothing when the item was deleted in the meantime. */
+	/**
+	 * Stores the result; does nothing when the item was deleted in the meantime. This was the last step before an item
+	 * can be approved in the name of the owner, if they wanted that.
+	 */
 	@Transactional
 	public void complete(UUID itemId, List<Offer> offers) {
-		researches.findById(itemId).ifPresent(research -> research.complete(offers, clock.instant()));
+		researches.findById(itemId).ifPresent(research -> {
+			research.complete(offers, clock.instant());
+			itemService.approveAsWanted(itemId, PriceStatistics.of(offers.stream().map(Offer::price).toList())
+					.map(PriceStatistics::suggestedPrice)
+					.orElse(null));
+		});
 	}
 
 	/** Records a failure; does nothing when the item was deleted in the meantime. */
@@ -87,6 +98,15 @@ public class PriceResearchService {
 	public void retryRateLimited(Duration delay) {
 		researches.findByFailureReasonAndUpdatedAtBefore(FailureReason.RATE_LIMITED, clock.instant().minus(delay))
 				.forEach(research -> research.request(clock.instant()));
+	}
+
+	/** Items whose price is still being looked for, also those waiting for the usage limit to end. */
+	@Transactional(readOnly = true)
+	public Set<UUID> findUnfinished() {
+		return Stream.concat(researches.findByStatus(PriceResearchStatus.PENDING).stream(),
+				researches.findByFailureReason(FailureReason.RATE_LIMITED).stream())
+				.map(PriceResearch::getItemId)
+				.collect(Collectors.toUnmodifiableSet());
 	}
 
 	/** Returns what was found; empty when nobody has asked for prices of this item yet. */

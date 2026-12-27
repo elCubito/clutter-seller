@@ -5,11 +5,13 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -33,6 +35,8 @@ import com.clutterseller.item.ItemStatus;
 import com.clutterseller.item.ListingService;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.photo.TestImages;
+import com.clutterseller.pricing.Offer;
+import com.clutterseller.pricing.PriceResearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -52,6 +56,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Import({ TestcontainersConfiguration.class, ApiClientConfiguration.class })
 class FormFillingIntegrationTest {
 
+	private static final Offer OFFER = new Offer("Kurtka", new BigDecimal("70"), null, "OLX", "https://example.com/1");
+
 	@Autowired
 	private MockMvcTester mvc;
 
@@ -67,9 +73,17 @@ class FormFillingIntegrationTest {
 	@MockitoBean
 	private FormFiller filler;
 
+	@Autowired
+	private PriceResearchService prices;
+
+	@Autowired
+	private FormFillingService service;
+
 	@BeforeEach
-	void deleteItems() {
+	void emptyTheQueue() {
+		service.pause();
 		itemService.findAll().forEach(item -> itemService.delete(item.id()));
+		service.resume();
 	}
 
 	@Test
@@ -115,23 +129,152 @@ class FormFillingIntegrationTest {
 	}
 
 	@Test
-	void fillsInOneFormAtATime() {
+	void fillsInFormsOneAfterAnother() {
 		UUID id = approvedItem(Drafts.JACKET);
 		UUID other = approvedItem(Drafts.JACKET);
 		CountDownLatch finish = new CountDownLatch(1);
 		given(filler.fill(any())).willAnswer(call -> {
 			finish.await();
-			return new FormFiller.Result(Outcome.LOGIN_REQUIRED, List.of());
+			return new FormFiller.Result(Outcome.FILLED, List.of());
 		});
 
 		assertThat(start(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
-		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("RUNNING");
-		assertThat(start(other, "olx")).hasStatus(HttpStatus.CONFLICT)
-				.bodyJson().extractingPath("$.reason").isEqualTo("FORMS_BUSY");
+		assertThat(start(other, "olx")).hasStatus(HttpStatus.ACCEPTED);
+		assertThat(start(other, "olx")).hasStatus(HttpStatus.ACCEPTED);
+		assertThat(start(other, "vinted")).hasStatus(HttpStatus.ACCEPTED);
+		awaitStatus(id, "olx", "RUNNING");
+		awaitStatus(other, "olx", "QUEUED");
+		// Taken out of the queue before its turn.
+		assertThat(stop(other, "vinted")).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(status(other, "vinted")).bodyJson().extractingPath("$.status").isNull();
 		finish.countDown();
 
-		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson().extractingPath("$.status")
-				.isEqualTo("LOGIN_REQUIRED"));
+		awaitStatus(id, "olx", "FILLED");
+		awaitStatus(other, "olx", "FILLED");
+		verify(filler, times(2)).fill(any());
+		assertThat(mvc.get().uri("/api/forms")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+				{"supported":["OLX","VINTED"],"pause":null,"preparing":0,"toDecide":[],
+				 "forms":[{"itemId":"%s","marketplace":"OLX","status":"FILLED","price":80.00},
+				          {"itemId":"%s","marketplace":"OLX","status":"FILLED"}]}
+				""".formatted(id, other));
+	}
+
+	@Test
+	void failureThatWouldRepeatPausesTheQueue() {
+		UUID id = approvedItem(Drafts.JACKET);
+		UUID other = approvedItem(Drafts.JACKET);
+		CountDownLatch bothQueued = new CountDownLatch(1);
+		given(filler.fill(any())).willAnswer(call -> {
+			bothQueued.await();
+			return new FormFiller.Result(Outcome.LOGIN_REQUIRED, List.of());
+		}).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		start(id, "olx");
+		start(other, "olx");
+		bothQueued.countDown();
+
+		awaitStatus(id, "olx", "LOGIN_REQUIRED");
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.pause").isEqualTo("LOGIN_REQUIRED");
+		assertThat(status(other, "olx")).bodyJson().isLenientlyEqualTo("{\"status\":\"QUEUED\",\"paused\":true}");
+		// Would set the whole queue going, so it only joins it.
+		start(other, "vinted");
+		assertThat(status(other, "vinted")).bodyJson().extractingPath("$.status").isEqualTo("QUEUED");
+
+		assertThat(mvc.delete().uri("/api/forms/pause")).hasStatus(HttpStatus.NO_CONTENT);
+
+		awaitStatus(id, "olx", "FILLED");
+		awaitStatus(other, "olx", "FILLED");
+		awaitStatus(other, "vinted", "FILLED");
+	}
+
+	@Test
+	void ownerPausesTheQueueAndResumesIt() throws InterruptedException {
+		UUID id = approvedItem(Drafts.JACKET);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch interrupted = new CountDownLatch(1);
+		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted))
+				.willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		start(id, "olx");
+		start(id, "vinted");
+		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+		assertThat(mvc.post().uri("/api/forms/pause")).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(interrupted.await(5, TimeUnit.SECONDS)).isTrue();
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("STOPPED");
+		assertThat(status(id, "vinted")).bodyJson().extractingPath("$.status").isEqualTo("QUEUED");
+		mvc.delete().uri("/api/forms/pause").exchange();
+		awaitStatus(id, "vinted", "FILLED");
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("STOPPED");
+	}
+
+	@Test
+	void waitsForTheOwnerAfterRestart() {
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		mvc.post().uri("/api/forms/pause").exchange();
+		UUID wanted = wantedItem(Drafts.JACKET);
+		prices.complete(wanted, List.of(OFFER));
+
+		service.restore();
+
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.pause").isEqualTo("RESTART");
+		assertThat(status(wanted, "olx")).bodyJson().extractingPath("$.status").isEqualTo("QUEUED");
+		verify(filler, never()).fill(any());
+	}
+
+	@Test
+	void listsWantedItemWithoutReviewOnceThePriceIsKnown() {
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of("Sprawdź kategorię.")));
+		UUID id = wantedItem(Drafts.JACKET);
+		assertThat(mvc.get().uri("/api/forms")).bodyJson()
+				.isLenientlyEqualTo("{\"preparing\":1,\"toDecide\":[],\"forms\":[]}");
+
+		prices.complete(id, List.of(OFFER));
+
+		awaitStatus(id, "olx", "FILLED");
+		awaitStatus(id, "vinted", "FILLED");
+		assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.APPROVED);
+		assertThat(itemService.get(id).price()).isEqualByComparingTo("70");
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().isLenientlyEqualTo("""
+				{"preparing":0,"toDecide":[],"forms":[{"marketplace":"OLX","toCheck":["Sprawdź kategorię."]},
+				                                      {"marketplace":"VINTED"}]}
+				""");
+		// Published, so there is nothing to check any more.
+		listingService.publish(id, Marketplace.OLX, "https://www.olx.pl/" + id);
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms.length()").isEqualTo(1);
+
+		// Editing later does not open the forms again by itself.
+		itemService.reopen(id);
+		edit(id, Drafts.JACKET, 60);
+		itemService.approve(id, Set.of(Marketplace.VINTED));
+		assertThat(status(id, "vinted")).bodyJson().extractingPath("$.status").isEqualTo("OUTDATED");
+		verify(filler, times(2)).fill(any());
+	}
+
+	@Test
+	void leavesWantedItemToTheOwnerWhenThereIsSomethingToDecide() {
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		UUID unknownPrice = wantedItem(Drafts.JACKET);
+		prices.complete(unknownPrice, List.of());
+		UUID tooShort = wantedItem(withTitle("Kurtka"));
+		prices.complete(tooShort, List.of(OFFER));
+
+		assertThat(itemService.get(unknownPrice).status()).isEqualTo(ItemStatus.READY_FOR_REVIEW);
+		assertThat(itemService.get(tooShort).status()).isEqualTo(ItemStatus.READY_FOR_REVIEW);
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.toDecide[*].itemId").asArray()
+				.containsExactlyInAnyOrder(unknownPrice.toString(), tooShort.toString());
+
+		edit(unknownPrice, Drafts.JACKET, 50);
+		itemService.approve(unknownPrice, Set.of(Marketplace.OLX));
+		itemService.approve(tooShortWithPrice(tooShort), Set.of(Marketplace.OLX));
+
+		awaitStatus(unknownPrice, "olx", "FILLED");
+		awaitStatus(tooShort, "olx", "FAILED");
+		verify(filler, times(1)).fill(any());
+	}
+
+	private UUID tooShortWithPrice(UUID id) {
+		edit(id, withTitle("Kurtka"), 50);
+		return id;
 	}
 
 	@Test
@@ -268,6 +411,29 @@ class FormFillingIntegrationTest {
 		generation.startNext();
 		generation.complete(id, draft);
 		return id;
+	}
+
+	/** Photos sent with both marketplaces chosen; AI has prepared the draft. */
+	private UUID wantedItem(Draft draft) {
+		UUID id = itemService.create(null, Set.of(Marketplace.OLX, Marketplace.VINTED),
+				List.of(new ByteArrayResource(TestImages.jpeg(20, 10)))).id();
+		generation.startNext();
+		generation.complete(id, draft);
+		return id;
+	}
+
+	private static Draft withTitle(String title) {
+		return new Draft(title, Drafts.JACKET.description(), Drafts.JACKET.condition(), Drafts.JACKET.packageSize(),
+				Drafts.JACKET.attributes(), Drafts.JACKET.categories(), Drafts.JACKET.searchPhrases());
+	}
+
+	private void awaitStatus(UUID id, String marketplace, String expected) {
+		await().untilAsserted(() -> assertThat(status(id, marketplace)).bodyJson().extractingPath("$.status")
+				.isEqualTo(expected));
+	}
+
+	private MvcTestResult stop(UUID id, String marketplace) {
+		return mvc.delete().uri("/api/items/{id}/listings/{marketplace}/form", id, marketplace).exchange();
 	}
 
 	private UUID approvedItem(Draft draft) {

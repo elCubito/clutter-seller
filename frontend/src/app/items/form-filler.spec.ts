@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { FormFiller } from './form-filler';
 
 const URL = '/api/items/1/listings/OLX/form';
@@ -8,7 +9,7 @@ const URL = '/api/items/1/listings/OLX/form';
 describe('FormFiller', () => {
   async function render(state: object) {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(FormFiller);
@@ -45,6 +46,17 @@ describe('FormFiller', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Wypełnianie zatrzymane');
+  });
+
+  it('waits in the queue and can be taken out of it', async () => {
+    const { http, element } = await render({ status: 'QUEUED', paused: true });
+
+    expect(element.textContent).toContain('kolejka jest wstrzymana');
+    const buttons = [...element.querySelectorAll('button')];
+    expect(buttons.map((button) => button.textContent!.trim())).toEqual(['Usuń z kolejki']);
+    buttons[0].click();
+
+    http.expectOne({ method: 'DELETE', url: URL });
   });
 
   it('asks before filling in a second form', async () => {
@@ -85,10 +97,10 @@ describe('FormFiller', () => {
     element.querySelector('button')!.click();
     http
       .expectOne({ method: 'POST', url: URL })
-      .flush({ reason: 'FORMS_BUSY' }, { status: 409, statusText: 'Conflict' });
+      .flush({ reason: 'TEXT_TOO_SHORT' }, { status: 409, statusText: 'Conflict' });
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('inny formularz');
+    expect(element.textContent).toContain('za krótki');
   });
 
   it('shows nothing when the form cannot be filled in', async () => {

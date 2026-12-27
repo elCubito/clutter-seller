@@ -20,7 +20,6 @@ const LINK_REASONS: Record<string, string> = {
 
 const FORM_REASONS: Record<string, string> = {
   FORMS_UNSUPPORTED: 'Tego formularza aplikacja nie potrafi wypełnić.',
-  FORMS_BUSY: 'Teraz wypełnia się inny formularz. Poczekaj, aż skończy.',
   TEXT_TOO_SHORT:
     'Tytuł lub opis jest za krótki dla tego serwisu (OLX wymaga 16 znaków tytułu i 40 opisu). Popraw opis i zatwierdź ponownie.',
 };

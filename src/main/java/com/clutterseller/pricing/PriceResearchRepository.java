@@ -12,6 +12,10 @@ interface PriceResearchRepository extends JpaRepository<PriceResearch, UUID> {
 
 	Optional<PriceResearch> findFirstByStatusOrderByUpdatedAt(PriceResearchStatus status);
 
+	List<PriceResearch> findByStatus(PriceResearchStatus status);
+
+	List<PriceResearch> findByFailureReason(FailureReason reason);
+
 	List<PriceResearch> findByFailureReasonAndUpdatedAtBefore(FailureReason reason, Instant before);
 
 }

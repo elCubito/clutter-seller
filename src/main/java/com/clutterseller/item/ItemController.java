@@ -41,10 +41,12 @@ class ItemController {
 		this.generationService = generationService;
 	}
 
+	/** {@code marketplaces} are those where the item should be listed without a review. */
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
 	ResponseEntity<ItemDetails> create(@RequestPart List<MultipartFile> photos,
-			@RequestParam(required = false) @Size(max = Item.NOTE_MAX_LENGTH) String note) {
-		ItemDetails created = itemService.create(StringUtils.hasText(note) ? note.strip() : null, photos);
+			@RequestParam(required = false) @Size(max = Item.NOTE_MAX_LENGTH) String note,
+			@RequestParam(defaultValue = "") Set<Marketplace> marketplaces) {
+		ItemDetails created = itemService.create(StringUtils.hasText(note) ? note.strip() : null, marketplaces, photos);
 		var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
 				.path("/{id}")
 				.buildAndExpand(created.id())

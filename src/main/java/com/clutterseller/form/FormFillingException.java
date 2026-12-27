@@ -9,9 +9,6 @@ class FormFillingException extends RuntimeException {
 
 		FORMS_UNSUPPORTED,
 
-		/** There is one browser, so one form at a time. */
-		FORMS_BUSY,
-
 		/** The item is not approved, or not for this marketplace, or already listed there. */
 		NOT_PENDING,
 
