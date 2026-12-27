@@ -1,4 +1,4 @@
-package com.clutterseller.export;
+package com.clutterseller.form;
 
 /**
  * Last resort for texts longer than a form accepts; normally AI and the owner keep to the limits.

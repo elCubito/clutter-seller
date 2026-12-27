@@ -7,11 +7,16 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+
+import javax.imageio.ImageIO;
 
 import com.clutterseller.ApiClientConfiguration;
 import com.clutterseller.TestcontainersConfiguration;
@@ -82,9 +87,12 @@ class FormFillingIntegrationTest {
 		assertThat(form.getValue().address()).hasToString("https://www.olx.pl/adding/");
 		assertThat(form.getValue().title()).isEqualTo(Drafts.JACKET.title());
 		assertThat(form.getValue().condition()).isEqualTo("Używane");
+		assertThat(form.getValue().price()).isEqualByComparingTo("80");
 		assertThat(form.getValue().attributes()).containsEntry("Marka", "Zara");
-		assertThat(form.getValue().categories()).hasSize(2);
-		assertThat(form.getValue().photos()).hasSize(1);
+		assertThat(form.getValue().categories()).containsExactly(List.of("Moda", "Ubrania damskie", "Kurtki"),
+				List.of("Moda", "Ubrania męskie", "Kurtki"));
+		assertThat(form.getValue().photos()).satisfiesExactly(photo -> assertThat(size(photo)).isEqualTo("1600x800"),
+				photo -> assertThat(size(photo)).isEqualTo("20x10"));
 		// The owner publishes and says so.
 		assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.APPROVED);
 	}
@@ -102,6 +110,8 @@ class FormFillingIntegrationTest {
 		ArgumentCaptor<ListingForm> form = ArgumentCaptor.captor();
 		verify(filler).fill(form.capture());
 		assertThat(form.getValue().address()).hasToString("https://www.vinted.pl/items/new");
+		assertThat(form.getValue().condition()).isEqualTo("Dobry");
+		assertThat(form.getValue().categories()).isEmpty();
 	}
 
 	@Test
@@ -218,8 +228,43 @@ class FormFillingIntegrationTest {
 		verify(filler, never()).fill(any());
 	}
 
+	@Test
+	void shortensTextsToTheLimitOfTheMarketplace() {
+		String title = "Kurtka zimowa Zara M, granatowa, bardzo ciepła i wygodna";
+		UUID id = approvedItem(new Draft(title, Drafts.JACKET.description(), Drafts.JACKET.condition(),
+				Drafts.JACKET.packageSize(), Drafts.JACKET.attributes(), Drafts.JACKET.categories(),
+				Drafts.JACKET.searchPhrases()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+
+		start(id, "vinted");
+
+		await().untilAsserted(() -> assertThat(status(id, "vinted")).bodyJson().extractingPath("$.status")
+				.isEqualTo("FILLED"));
+		ArgumentCaptor<ListingForm> form = ArgumentCaptor.captor();
+		verify(filler).fill(form.capture());
+		assertThat(form.getValue().title()).isEqualTo("Kurtka zimowa Zara M, granatowa, bardzo ciepła i");
+	}
+
+	@Test
+	void refusesMarketplaceWhereTheItemDoesNotWait() {
+		UUID id = readyItem(Drafts.JACKET);
+		edit(id, Drafts.JACKET, 80);
+		itemService.approve(id, Set.of(Marketplace.OLX));
+
+		assertThat(start(id, "vinted")).hasStatus(HttpStatus.CONFLICT)
+				.bodyJson().extractingPath("$.reason").isEqualTo("NOT_PENDING");
+		assertThat(start(id, "ebay")).hasStatus(HttpStatus.BAD_REQUEST);
+		verify(filler, never()).fill(any());
+	}
+
+	private static String size(byte[] photo) throws IOException {
+		BufferedImage image = ImageIO.read(new ByteArrayInputStream(photo));
+		return image.getWidth() + "x" + image.getHeight();
+	}
+
 	private UUID readyItem(Draft draft) {
-		UUID id = itemService.create(null, List.of(new ByteArrayResource(TestImages.jpeg(20, 10)))).id();
+		UUID id = itemService.create(null, List.of(new ByteArrayResource(TestImages.jpeg(2000, 1000)),
+				new ByteArrayResource(TestImages.jpeg(20, 10)))).id();
 		generation.startNext();
 		generation.complete(id, draft);
 		return id;

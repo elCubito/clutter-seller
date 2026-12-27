@@ -1,20 +1,12 @@
-package com.clutterseller.export;
+package com.clutterseller.item;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.ByteArrayInputStream;
 import java.util.List;
 import java.util.UUID;
 
-import javax.imageio.ImageIO;
-
 import com.clutterseller.ApiClientConfiguration;
 import com.clutterseller.TestcontainersConfiguration;
-import com.clutterseller.item.Drafts;
-import com.clutterseller.item.GenerationService;
-import com.clutterseller.item.ItemDetails;
-import com.clutterseller.item.ItemService;
-import com.clutterseller.item.ItemStatus;
 import com.clutterseller.photo.TestImages;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,11 +27,10 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * The way of an item from the review to the marketplaces, through the REST API.
  */
-@SpringBootTest(properties = { "clutter.marketplaces.olx.title-max-length=12",
-		"clutter.marketplaces.olx.conditions.good=Używane", "clutter.marketplaces.olx.package-sizes.medium=Gabaryt B" })
+@SpringBootTest(properties = "clutter.marketplaces.olx.title-max-length=12")
 @AutoConfigureMockMvc
 @Import({ TestcontainersConfiguration.class, ApiClientConfiguration.class })
-class ReviewAndExportIntegrationTest {
+class ReviewIntegrationTest {
 
 	private static final String OLX_LINK = "{\"url\":\"https://www.olx.pl/d/oferta/kurtka-ID1.html\"}";
 
@@ -116,66 +107,6 @@ class ReviewAndExportIntegrationTest {
 	}
 
 	@Test
-	void exportsOnlyApprovedItemsWithMarketplacesStillToDo() {
-		createReadyItem();
-		edit(id, "80");
-		approve(id, "\"OLX\",\"VINTED\"");
-		publish(id, "olx", OLX_LINK);
-
-		assertThat(mvc.get().uri("/api/export/items")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-				[{"id":"%s","title":"Kurtka zimowa Zara M","price":80.00,"mainPhotoId":"%s","pending":["VINTED"]}]
-				""".formatted(id, itemService.get(id).photos().getFirst().id()));
-	}
-
-	@Test
-	void payloadUsesLimitsAndLabelsOfTheMarketplace() {
-		edit(id, "80");
-		approve(id, "\"OLX\",\"VINTED\"");
-
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=olx", id)).hasStatusOk().bodyJson()
-				.isLenientlyEqualTo("""
-						{"marketplace":"OLX","title":"Kurtka","price":80.00,"condition":"Używane","packageSize":"Gabaryt B",
-						 "description":"Ciepła kurtka na zimę.\\nMała plamka na rękawie.",
-						 "attributes":[{"label":"Rozmiar","value":"M"},{"label":"Kolor","value":"Granatowy"},
-						               {"label":"Marka","value":"Zara"}],
-						 "categoryPath":["Moda","Ubrania damskie","Kurtki"],
-						 "categoryAlternatives":[["Moda","Ubrania męskie","Kurtki"]]}
-						""");
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=vinted", id)).hasStatusOk().bodyJson()
-				.isLenientlyEqualTo("""
-						{"marketplace":"VINTED","title":"Kurtka zimowa Zara M","condition":"Dobry","categoryPath":[]}
-						""");
-	}
-
-	@Test
-	void payloadLinksToScaledPhotosInOrder() throws Exception {
-		edit(id, "80");
-		approve(id, "\"OLX\"");
-		List<UUID> photoIds = itemService.get(id).photos().stream().map(photo -> photo.id()).toList();
-
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=olx", id)).bodyJson().isLenientlyEqualTo("""
-				{"photos":[{"fileName":"photo-1.jpg","url":"/api/export/items/%1$s/photos/%2$s"},
-				           {"fileName":"photo-2.jpg","url":"/api/export/items/%1$s/photos/%3$s"}]}
-				""".formatted(id, photoIds.get(0), photoIds.get(1)));
-		MvcTestResult photo = mvc.get().uri("/api/export/items/{id}/photos/{photoId}", id, photoIds.get(0)).exchange();
-		assertThat(photo).hasStatusOk().hasContentType(MediaType.IMAGE_JPEG);
-		var image = ImageIO.read(new ByteArrayInputStream(photo.getResponse().getContentAsByteArray()));
-		assertThat(List.of(image.getWidth(), image.getHeight())).containsExactly(1600, 800);
-	}
-
-	@Test
-	void refusesPayloadForMarketplaceThatDoesNotWait() {
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=olx", id)).hasStatus(HttpStatus.CONFLICT);
-		edit(id, "80");
-		approve(id, "\"OLX\"");
-
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=vinted", id)).hasStatus(HttpStatus.CONFLICT);
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=ebay", id)).hasStatus(HttpStatus.BAD_REQUEST);
-		assertThat(mvc.get().uri("/api/export/items/{id}?target=olx", UUID.randomUUID()))
-				.hasStatus(HttpStatus.NOT_FOUND);
-	}
-
-	@Test
 	void publishingEverywhereMakesItemListed() {
 		edit(id, "80");
 		approve(id, "\"OLX\"");
@@ -183,7 +114,6 @@ class ReviewAndExportIntegrationTest {
 		assertThat(publish(id, "olx", OLX_LINK)).hasStatus(HttpStatus.NO_CONTENT);
 
 		assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.LISTED);
-		assertThat(mvc.get().uri("/api/export/items")).bodyJson().isStrictlyEqualTo("[]");
 		assertThat(publish(id, "olx", OLX_LINK)).hasStatus(HttpStatus.CONFLICT);
 	}
 

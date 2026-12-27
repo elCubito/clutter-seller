@@ -25,7 +25,6 @@ import com.clutterseller.item.ItemCondition;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
 import com.clutterseller.item.MarketplaceProperties.Form;
-import com.clutterseller.item.PackageSize;
 import com.clutterseller.pricing.Offer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -216,8 +215,7 @@ class ClaudeCodeTest {
 
 	private static Form form(int titleMaxLength, int descriptionMaxLength) {
 		return new Form(16, titleMaxLength, 40, descriptionMaxLength,
-				Stream.of(ItemCondition.values()).collect(Collectors.toMap(value -> value, Enum::name)),
-				Stream.of(PackageSize.values()).collect(Collectors.toMap(value -> value, Enum::name)), null);
+				Stream.of(ItemCondition.values()).collect(Collectors.toMap(value -> value, Enum::name)), null);
 	}
 
 	private static ClaudeCodeListingGenerator generator(String scenario) {
