@@ -19,5 +19,10 @@ export const routes: Routes = [
     canDeactivate: [(page: ItemPage) => page.confirmLeaving()],
     loadComponent: () => import('./items/item-page').then((m) => m.ItemPage),
   },
+  {
+    path: 'listings',
+    title: 'Moje ogłoszenia',
+    loadComponent: () => import('./listings/my-listings').then((m) => m.MyListings),
+  },
   { path: '**', redirectTo: 'items' },
 ];

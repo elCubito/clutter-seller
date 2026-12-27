@@ -1,0 +1,57 @@
+article {
+  display: flex;
+  gap: 0.9rem;
+}
+
+img {
+  width: 88px;
+  height: 88px;
+  flex: none;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.closed {
+  background: transparent;
+  border-style: dashed;
+}
+
+.closed img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.content {
+  display: grid;
+  gap: 0.4rem;
+  justify-items: start;
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  color: inherit;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+p {
+  margin: 0;
+}
+
+form {
+  align-items: end;
+  width: 100%;
+}
+
+label {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+
+@media (max-width: 480px) {
+  img {
+    width: 56px;
+    height: 56px;
+  }
+}

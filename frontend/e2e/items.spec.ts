@@ -57,7 +57,7 @@ test('tells which photo was rejected and keeps the rest', async ({ page }) => {
 });
 
 test('fits the screen without horizontal scrolling', async ({ page }) => {
-  for (const path of ['/new', '/items']) {
+  for (const path of ['/new', '/items', '/listings']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(
