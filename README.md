@@ -88,14 +88,16 @@ On a PC, with the default settings of the database:
 docker compose exec -T postgres pg_dump -U clutterseller -Fc clutterseller > clutterseller.dump   # and copy data/photos
 ```
 
-To restore, stop the app, put the photos back into `data/photos` and run:
+Restoring **replaces** the whole database. Stop the app, put the photos back into `data/photos` and run:
 
 ```sh
 docker compose up -d --wait
-docker compose exec -T postgres pg_restore -U clutterseller -d clutterseller --clean --if-exists < clutterseller.dump
+docker compose exec -T postgres dropdb -U clutterseller --force --if-exists clutterseller
+docker compose exec -T postgres createdb -U clutterseller clutterseller
+docker compose exec -T postgres pg_restore -U clutterseller -d clutterseller < clutterseller.dump
 ```
 
-Run these commands in Git Bash or on Linux: `>` in Windows PowerShell damages binary files.
+Without your own `POSTGRES_DB` and `POSTGRES_USER` in `.env`, both names are `clutterseller`. Run these commands in Git Bash or on Linux: `>` in Windows PowerShell damages binary files.
 
 The extension has nothing to back up except its settings.
 
