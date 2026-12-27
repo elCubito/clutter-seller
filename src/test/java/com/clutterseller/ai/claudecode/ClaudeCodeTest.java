@@ -11,14 +11,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.clutterseller.ai.AiException;
 import com.clutterseller.item.Draft;
 import com.clutterseller.item.Drafts;
 import com.clutterseller.item.FailureReason;
+import com.clutterseller.item.ItemCondition;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
-import com.clutterseller.item.MarketplaceProperties.Limits;
+import com.clutterseller.item.MarketplaceProperties.Form;
+import com.clutterseller.item.PackageSize;
 import com.clutterseller.pricing.Offer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -36,7 +39,7 @@ class ClaudeCodeTest {
 	private static final JsonMapper JSON = JsonMapper.shared();
 
 	private static final MarketplaceProperties MARKETPLACES = new MarketplaceProperties(
-			Map.of(Marketplace.OLX, new Limits(77, 5000), Marketplace.VINTED, new Limits(99, 3333)));
+			Map.of(Marketplace.OLX, form(77, 5000), Marketplace.VINTED, form(99, 3333)));
 
 	private static final List<Resource> PHOTOS =
 			List.of(new ByteArrayResource(new byte[] { 1 }), new ByteArrayResource(new byte[] { 2 }));
@@ -144,6 +147,12 @@ class ClaudeCodeTest {
 				MARKETPLACES.commonDescriptionMaxLength()));
 
 		assertThat(prompt).contains("- photo-1.jpg", "{{photos}} $1 \\", "at most 77", "at most 3333");
+	}
+
+	private static Form form(int titleMaxLength, int descriptionMaxLength) {
+		return new Form(titleMaxLength, descriptionMaxLength,
+				Stream.of(ItemCondition.values()).collect(Collectors.toMap(value -> value, Enum::name)),
+				Stream.of(PackageSize.values()).collect(Collectors.toMap(value -> value, Enum::name)));
 	}
 
 	private static ClaudeCodeListingGenerator generator(String scenario) {

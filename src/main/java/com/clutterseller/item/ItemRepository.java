@@ -12,6 +12,8 @@ interface ItemRepository extends JpaRepository<Item, UUID> {
 
 	List<Item> findAllByOrderByCreatedAtDesc();
 
+	List<Item> findByStatusOrderByCreatedAt(ItemStatus status);
+
 	Optional<Item> findFirstByStatusInOrderByUpdatedAt(Collection<ItemStatus> statuses);
 
 	List<Item> findByFailureReasonAndUpdatedAtBefore(FailureReason reason, Instant before);

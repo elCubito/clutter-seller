@@ -356,6 +356,7 @@ class ItemListingsTest {
 		Item item = new Item(null, T0);
 		item.transitionTo(ItemStatus.PROCESSING, T0);
 		item.completeGeneration(Drafts.JACKET, T0);
+		item.edit(Drafts.JACKET, BigDecimal.TEN, T0);
 		return item;
 	}
 

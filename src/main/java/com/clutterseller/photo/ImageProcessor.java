@@ -75,6 +75,19 @@ class ImageProcessor {
 		}
 	}
 
+	/**
+	 * Scales down a photo that has already been processed.
+	 */
+	byte[] scale(byte[] image, int maxDimension) {
+		lock.lock();
+		try {
+			return encode(scaleDown(decode(image), maxDimension));
+		}
+		finally {
+			lock.unlock();
+		}
+	}
+
 	private BufferedImage decode(byte[] upload) {
 		try (ImageInputStream input = new MemoryCacheImageInputStream(new ByteArrayInputStream(upload))) {
 			ImageReader reader = findReader(input);

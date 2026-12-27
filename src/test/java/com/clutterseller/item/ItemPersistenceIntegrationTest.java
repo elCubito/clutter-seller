@@ -138,8 +138,8 @@ class ItemPersistenceIntegrationTest {
 		String reason = status == ItemStatus.GENERATION_FAILED ? FailureReason.TIMEOUT.name() : null;
 
 		int inserted = jdbc.sql("""
-				INSERT INTO item (id, version, status, failure_reason, draft, created_at, updated_at)
-				VALUES (gen_random_uuid(), 0, ?, ?, ?, now(), now())
+				INSERT INTO item (id, version, status, failure_reason, draft, price, created_at, updated_at)
+				VALUES (gen_random_uuid(), 0, ?, ?, ?, 10, now(), now())
 				""").param(status.name()).param(reason)
 				// Readable by other tests that share the database.
 				.param(new DraftConverter().convertToDatabaseColumn(Drafts.JACKET)).update();
@@ -153,6 +153,7 @@ class ItemPersistenceIntegrationTest {
 		change(id, item -> {
 			item.transitionTo(ItemStatus.PROCESSING, NOW);
 			item.completeGeneration(Drafts.JACKET, NOW);
+			item.edit(Drafts.JACKET, BigDecimal.TEN, NOW);
 			item.approve(marketplaces, NOW);
 		});
 		return id;

@@ -1,8 +1,10 @@
 package com.clutterseller.item;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import com.clutterseller.photo.PhotoDetails;
@@ -61,6 +63,37 @@ public class ItemService {
 	@Transactional(readOnly = true)
 	public ItemDetails get(UUID id) {
 		return ItemDetails.of(find(id), photoService.findByItem(id));
+	}
+
+	/**
+	 * Returns all items with the given status, oldest first.
+	 */
+	@Transactional(readOnly = true)
+	public List<ItemDetails> findAllDetails(ItemStatus status) {
+		List<Item> found = items.findByStatusOrderByCreatedAt(status);
+		Map<UUID, List<PhotoDetails>> photos = photoService.findByItems(found.stream().map(Item::getId).toList());
+		return found.stream().map(item -> ItemDetails.of(item, photos.getOrDefault(item.getId(), List.of()))).toList();
+	}
+
+	/**
+	 * Stores the draft and the price edited by the owner.
+	 */
+	@Transactional
+	public void edit(UUID id, Draft draft, BigDecimal price) {
+		find(id).edit(draft, price, clock.instant());
+	}
+
+	@Transactional
+	public void approve(UUID id, Set<Marketplace> marketplaces) {
+		find(id).approve(marketplaces, clock.instant());
+	}
+
+	/**
+	 * Takes an approved item back for editing.
+	 */
+	@Transactional
+	public void reopen(UUID id) {
+		find(id).reopen(clock.instant());
 	}
 
 	@Transactional

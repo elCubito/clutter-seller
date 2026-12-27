@@ -1,10 +1,14 @@
 package com.clutterseller.item;
 
+import java.math.BigDecimal;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -71,10 +75,36 @@ class ItemController {
 		generationService.request(id);
 	}
 
+	@PutMapping("/{id}/draft")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void edit(@PathVariable UUID id, @Valid @RequestBody DraftUpdate update) {
+		itemService.edit(id, update.draft(), update.price());
+	}
+
+	@PostMapping("/{id}/approval")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void approve(@PathVariable UUID id, @Valid @RequestBody Approval approval) {
+		itemService.approve(id, approval.marketplaces());
+	}
+
+	/** Takes the item back for editing. */
+	@DeleteMapping("/{id}/approval")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void reopen(@PathVariable UUID id) {
+		itemService.reopen(id);
+	}
+
 	@PutMapping("/{id}/photos/order")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void reorderPhotos(@PathVariable UUID id, @Valid @RequestBody PhotoOrder order) {
 		itemService.reorderPhotos(id, order.photoIds());
+	}
+
+	/** The price may be missing until the item is approved. */
+	record DraftUpdate(@NotNull Draft draft, @Positive @Digits(integer = 8, fraction = 2) BigDecimal price) {
+	}
+
+	record Approval(@NotNull Set<@NotNull Marketplace> marketplaces) {
 	}
 
 	record PhotoOrder(@NotNull List<@NotNull UUID> photoIds) {

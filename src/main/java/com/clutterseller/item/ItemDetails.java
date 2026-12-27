@@ -9,10 +9,11 @@ import java.util.UUID;
 import com.clutterseller.photo.PhotoDetails;
 
 /**
- * Everything about one item; photos in display order, main photo first. {@code draft} is null until AI generates it.
+ * Everything about one item; photos in display order, main photo first. {@code draft} is null until AI generates it,
+ * {@code price} until the owner sets it.
  */
 public record ItemDetails(UUID id, ItemStatus status, FailureReason failureReason, String note, Draft draft,
-		Instant createdAt, Instant updatedAt, List<PhotoDetails> photos, List<ListingDetails> listings) {
+		BigDecimal price, Instant createdAt, Instant updatedAt, List<PhotoDetails> photos, List<ListingDetails> listings) {
 
 	/**
 	 * Presence on one selected marketplace. {@code url} and {@code listedAt} are null until published there,
@@ -30,7 +31,8 @@ public record ItemDetails(UUID id, ItemStatus status, FailureReason failureReaso
 						listing.getSoldPrice()))
 				.toList();
 		return new ItemDetails(item.getId(), item.getStatus(), item.getFailureReason().orElse(null),
-				item.getNote().orElse(null), item.getDraft().orElse(null), item.getCreatedAt(), item.getUpdatedAt(), photos, listings);
+				item.getNote().orElse(null), item.getDraft().orElse(null), item.getPrice().orElse(null),
+				item.getCreatedAt(), item.getUpdatedAt(), photos, listings);
 	}
 
 }
