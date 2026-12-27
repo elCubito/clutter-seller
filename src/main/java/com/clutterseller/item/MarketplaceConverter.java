@@ -1,12 +1,11 @@
-package com.clutterseller.export;
+package com.clutterseller.item;
 
 import java.util.Locale;
 
-import com.clutterseller.item.Marketplace;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.stereotype.Component;
 
-/** Lets addresses contain lower-case names, as in {@code target=olx}. */
+/** Lets addresses contain lower-case names, as in {@code /listings/olx}. */
 @Component
 class MarketplaceConverter implements Converter<String, Marketplace> {
 

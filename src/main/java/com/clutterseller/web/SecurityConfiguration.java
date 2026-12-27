@@ -35,7 +35,7 @@ class SecurityConfiguration {
 						.anyRequest().authenticated())
 				.httpBasic(withDefaults())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-				// Replaced by RequestedWithFilter, which also suits the browser extension.
+				// Replaced by RequestedWithFilter, which needs no session.
 				.csrf(AbstractHttpConfigurer::disable)
 				.addFilterBefore(new RequestedWithFilter(), BasicAuthenticationFilter.class)
 				.build();

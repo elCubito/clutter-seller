@@ -12,6 +12,9 @@ class FormFillingException extends RuntimeException {
 		/** There is one browser, so one form at a time. */
 		FORMS_BUSY,
 
+		/** The item is not approved, or not for this marketplace, or already listed there. */
+		NOT_PENDING,
+
 		/** The marketplace would not accept the title or the description. */
 		TEXT_TOO_SHORT
 

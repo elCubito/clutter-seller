@@ -21,7 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Records what the owner did on the marketplaces. Used by the UI and by the browser extension.
+ * Records what the owner did on the marketplaces.
  */
 @RestController
 @RequestMapping("/api/items/{itemId}/listings/{marketplace}")

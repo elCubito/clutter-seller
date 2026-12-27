@@ -67,16 +67,6 @@ public class ItemService {
 	}
 
 	/**
-	 * Returns all items with the given status, oldest first.
-	 */
-	@Transactional(readOnly = true)
-	public List<ItemDetails> findAllDetails(ItemStatus status) {
-		List<Item> found = items.findByStatusOrderByCreatedAt(status);
-		Map<UUID, List<PhotoDetails>> photos = photoService.findByItems(found.stream().map(Item::getId).toList());
-		return found.stream().map(item -> ItemDetails.of(item, photos.getOrDefault(item.getId(), List.of()))).toList();
-	}
-
-	/**
 	 * Stores the draft and the price edited by the owner.
 	 * @param version the version the edited data comes from; if the item has changed since, nothing is overwritten
 	 * @return the new version

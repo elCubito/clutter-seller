@@ -75,10 +75,6 @@ clutter:
         good: Używane
         satisfactory: Używane
         damaged: Uszkodzone
-      package-sizes:
-        small: S
-        medium: M
-        large: L
     vinted:
       validity-days: ${CLUTTER_VINTED_VALIDITY_DAYS:}
       title-max-length: 50
@@ -90,8 +86,3 @@ clutter:
         good: Dobry
         satisfactory: Zadowalający
         damaged: Uszkodzony
-      package-sizes:
-        # "Mały" of Vinted is only a big envelope. "Średni" is a shoebox, which is what small means here.
-        small: Średni
-        medium: Duży
-        large: Duży

@@ -1,6 +1,6 @@
 # clutter-seller – plan etapów (docs/PLAN.md)
 
-Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i kończy się zielonym `./mvnw verify`, pushem i Pull Requestem do `main` z opisem zmian i decyzji. Merguje właściciel po zielonym CI (szczegóły: "Tryb pracy" w CLAUDE.md). Kryteria "gotowe" są na końcu etapu.
+Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i kończy się zielonym `./mvnw verify`, pushem i Pull Requestem do `main` z opisem zmian i decyzji. Merguje Claude po zielonym CI (szczegóły: "Tryb pracy" w CLAUDE.md). Kryteria "gotowe" są na końcu etapu.
 
 ## Etap 0 – Szkielet projektu
 - Spring Boot 4.x (Maven) **w korzeniu repo**, `groupId` `com.clutterseller`, pakiety modułów zgodnie z CLAUDE.md, Actuator `/actuator/health`
@@ -47,31 +47,13 @@ Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i ko
 ## Etap 5 – Ekran przeglądu i API eksportu
 - Ekran "Przejrzyj i zatwierdź": edycja pól, cena z podglądem statystyk, wybór serwisów, zatwierdzenie → APPROVED (tworzy `Listing` `PENDING`)
 - Moduł `export`: lista przedmiotów do wystawienia, payload per serwis (mapowanie enumów na etykiety serwisu, awaryjne przycięcie do limitów z konfiguracji, zdjęcia ~1600 px bez EXIF w kolejności `position`), "oznacz jako wystawione + link"
-- Wartości limitów i etykiet na razie jako konfiguracja z placeholderami; uzupełniane w etapach 7–8 z fixture'ów
+- Wartości limitów i etykiet na razie jako konfiguracja z placeholderami; uzupełnione w etapie 12
 - Basic Auth; **bez CORS** (patrz CLAUDE.md)
 - Moduł `settings` **pomijamy**, chyba że fixture'y pokażą, że jest potrzebny
 **Gotowe:** testy kontrolerów eksportu (MockMvc); payload dla OLX i Vinted sprawdzony ręcznie.
 
-## Etap 6 – Rozszerzenie Chrome: szkielet
-- Spike w aktualnej dokumentacji Chrome: `optional_host_permissions` + `chrome.permissions.request` dla adresu z ustawień; potwierdzenie, że żądania z popupu/service workera z uprawnieniem do hosta omijają CORS; limit rozmiaru argumentów `executeScript`
-- `extension/`: Manifest V3, TypeScript strict, bundler, stały klucz w manifeście (stałe ID)
-- Popup: ustawienia (adres backendu, hasło), lista przedmiotów z API eksportu, wybór przedmiotu i serwisu
-- Pobieranie danych i zdjęć w kontekście rozszerzenia; wstrzyknięcie skryptu na aktywną kartę po kliknięciu; rozpoznanie, czy karta to formularz OLX/Vinted (inaczej komunikat)
-- Build, testy i E2E (Playwright, Chromium z rozpakowanym rozszerzeniem, strony z fixture'ów) w CI, instrukcja instalacji w README
-**Gotowe:** po kliknięciu na stronie formularza rozszerzenie wypisuje w konsoli odebrany payload; na innej stronie pokazuje komunikat.
-
-## Etap 7 – Wypełnianie formularza OLX
-- Właściciel zapisuje HTML formularza "Dodaj ogłoszenie", anonimizuje i dodaje jako fixture
-- Z fixture'a: limity długości (`maxlength`), etykiety stanu, gabaryty, czy formularz wymaga lokalizacji/kontaktu → uzupełnienie konfiguracji eksportu
-- Adapter `olx`: mapa pól → selektorów w jednym pliku; pola tekstowe i cena (natywny setter + zdarzenia), zdjęcia przez `DataTransfer`, atrybuty dopasowane po etykiecie
-- Kategoria: najpierw podpowiedź w panelu, potem w miarę możliwości automatycznie
-- Raport po wypełnieniu: pola ✓ / "uzupełnij ręcznie"
-- Rozszerzenie **nie klika** publikacji; po publikacji popup proponuje URL aktywnej karty → "oznacz jako wystawione"
-**Gotowe:** testy jednostkowe i E2E na fixture; ręczny test właściciela: prawdziwe ogłoszenie wypełnione i opublikowane własnym kliknięciem.
-
-## Etap 8 – Wypełnianie formularza Vinted
-- Analogicznie do etapu 7: fixture, odczyt limitów i etykiet, adapter `vinted` (marka, rozmiar, stan, kategoria, zdjęcia), raport pól
-**Gotowe:** testy jednostkowe i E2E na fixture; ręczny test właściciela na prawdziwym ogłoszeniu.
+## Etapy 6–8 – Własne rozszerzenie Chrome (usunięte)
+Rozszerzenie nie rozpoznawało prawdziwego formularza OLX. Zastąpił je etap 12, a kod i API eksportu usunięto; są w historii gita.
 
 ## Etap 9 – Moje ogłoszenia
 - REST: lista ogłoszeń z filtrami i licznikami oraz akcje: sprzedane, cofnij sprzedaż, zamknij, wznów, edytuj link
@@ -90,21 +72,21 @@ Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i ko
 - NAS: Intel Celeron J4025 (x86-64), 10 GB RAM → obraz `linux/amd64`, budowany w GitHub Actions
 - Dockerfile multi-stage: Angular + backend + Claude Code CLI, użytkownik nie-root; obraz w **prywatnym** GHCR (CLI nie jest open source) lub instalacja CLI przy starcie kontenera
 - `docker-compose.prod.yml`: app + postgres, wolumeny, limity pamięci (heap musi zmieścić jedno zdekodowane zdjęcie 50 Mpx, ok. 200 MB), restart policy, healthcheck; **port wiązany do adresu LAN NAS-a** (np. `192.168.1.50:8088:8080`), bo Docker omija zaporę DSM
-- Stały IP NAS-a (rezerwacja DHCP); adres backendu w ustawieniach rozszerzenia
+- Stały IP NAS-a (rezerwacja DHCP)
 - `docs/DEPLOY-SYNOLOGY.md` dla początkującego: Container Manager, projekt z compose, `.env` (token z `claude setup-token`), logowanie do GHCR, aktualizacja, backup (Hyper Backup), opcjonalnie Tailscale
-**Gotowe:** aplikacja działa na NAS-ie; telefon, PC i rozszerzenie łączą się w LAN; z zewnątrz port niedostępny.
+**Gotowe:** aplikacja działa na NAS-ie; telefon i PC łączą się w LAN; z zewnątrz port niedostępny.
 
 ## Etap 11 – README
-- Instalacja, uruchomienie, aktualizacja i backup (aplikacja na NAS-ie i rozszerzenie), z odnośnikiem do `docs/DEPLOY-SYNOLOGY.md`
+- Instalacja, uruchomienie, aktualizacja i backup (aplikacja na NAS-ie i na PC), z odnośnikiem do `docs/DEPLOY-SYNOLOGY.md`
 **Gotowe:** da się zainstalować, zaktualizować i odtworzyć aplikację z backupu, idąc krok po kroku za README.
 
 ## Etap 12 – Wystawianie z aplikacji przez Claude w Chrome
-Zastępuje etapy 7–8 (własne rozszerzenie), jeśli sprawdzi się na obu serwisach.
+Zastępuje własne rozszerzenie (etapy 6–8); sprawdzone przez właściciela na obu serwisach.
 - Przycisk "Wystaw na OLX": aplikacja uruchamia Claude Code z dostępem do Chrome, który wypełnia formularz i zostawia go do sprawdzenia; granice w CLAUDE.md
 - Limity i stany OLX z prawdziwego formularza
 - Uruchamianie aplikacji ikoną na Windows
 - Vinted (`prompts/form-vinted.md`): formularz nie podaje limitów, więc zostają ostrożne wartości; rozmiar przesyłki wybiera właściciel
-- Gdy Vinted sprawdzi się w praktyce: usunięcie `extension/`
+- Usunięcie `extension/` i API eksportu
 **Gotowe:** testy z fake procesem i na lokalnej atrapie formularza; właściciel wystawił przyciskiem prawdziwy przedmiot.
 
 ## Wersja 2 (później)

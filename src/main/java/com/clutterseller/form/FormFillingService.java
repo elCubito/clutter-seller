@@ -1,6 +1,5 @@
 package com.clutterseller.form;
 
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -9,13 +8,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.stream.Stream;
 
 import com.clutterseller.ai.AiException;
 import com.clutterseller.ai.FormFiller;
 import com.clutterseller.ai.ListingForm;
-import com.clutterseller.export.ExportPayload;
-import com.clutterseller.export.ExportService;
 import com.clutterseller.form.FormFillingException.Reason;
 import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.ItemService;
@@ -43,8 +39,6 @@ class FormFillingService {
 
 	private final FormFiller filler;
 
-	private final ExportService exportService;
-
 	private final ItemService itemService;
 
 	private final PhotoService photoService;
@@ -61,10 +55,9 @@ class FormFillingService {
 	private final ExecutorService executor = Executors.newSingleThreadExecutor(
 			Thread.ofPlatform().name("form-filling").factory());
 
-	FormFillingService(FormFiller filler, ExportService exportService, ItemService itemService,
-			PhotoService photoService, MarketplaceProperties marketplaces, FormProperties properties) {
+	FormFillingService(FormFiller filler, ItemService itemService, PhotoService photoService,
+			MarketplaceProperties marketplaces, FormProperties properties) {
 		this.filler = filler;
-		this.exportService = exportService;
 		this.itemService = itemService;
 		this.photoService = photoService;
 		this.marketplaces = marketplaces;
@@ -72,16 +65,16 @@ class FormFillingService {
 	}
 
 	/**
-	 * @throws com.clutterseller.export.NotPendingException when the item does not wait to be listed there
+	 * @throws FormFillingException when the item does not wait to be listed there
 	 */
 	FormFilling find(UUID itemId, Marketplace marketplace) {
-		ExportPayload current = exportService.payload(itemId, marketplace);
+		FormContent current = content(itemId, marketplace);
 		Run run = runs.get(new Key(itemId, marketplace));
 		if (run == null) {
 			return FormFilling.none(properties.supports(marketplace));
 		}
 		boolean filled = run.filling().status() == FormFilling.Status.FILLED;
-		return filled && !run.payload().equals(current) ? FormFilling.of(FormFilling.Status.OUTDATED, List.of())
+		return filled && !run.content().equals(current) ? FormFilling.of(FormFilling.Status.OUTDATED, List.of())
 				: run.filling();
 	}
 
@@ -93,11 +86,11 @@ class FormFillingService {
 		if (runs.values().stream().anyMatch(run -> run.filling().status() == FormFilling.Status.RUNNING)) {
 			throw new FormFillingException(Reason.FORMS_BUSY, "Another form is being filled in");
 		}
-		ExportPayload payload = exportService.payload(itemId, marketplace);
-		requireAcceptedLength(payload);
-		ListingForm form = toForm(payload);
+		FormContent content = content(itemId, marketplace);
+		requireAcceptedLength(content, marketplace);
+		ListingForm form = toForm(itemId, marketplace, content);
 		Key key = new Key(itemId, marketplace);
-		Run running = new Run(payload, FormFilling.of(FormFilling.Status.RUNNING, List.of()));
+		Run running = new Run(content, FormFilling.of(FormFilling.Status.RUNNING, List.of()));
 		runs.put(key, running);
 		try {
 			task = executor.submit(() -> finish(key, running, fill(itemId, form)));
@@ -128,31 +121,29 @@ class FormFillingService {
 	/** A run that was stopped must not overwrite the state of a newer one. */
 	private void finish(Key key, Run running, FormFilling filling) {
 		runs.computeIfPresent(key,
-				(sameKey, current) -> current == running ? new Run(running.payload(), filling) : current);
+				(sameKey, current) -> current == running ? new Run(running.content(), filling) : current);
 	}
 
-	private void requireAcceptedLength(ExportPayload payload) {
-		MarketplaceProperties.Form form = marketplaces.form(payload.marketplace());
-		if (payload.title().length() < form.titleMinLength()
-				|| payload.description().length() < form.descriptionMinLength()) {
+	private FormContent content(UUID itemId, Marketplace marketplace) {
+		return FormContent.of(itemService.get(itemId), marketplace, marketplaces.form(marketplace));
+	}
+
+	private void requireAcceptedLength(FormContent content, Marketplace marketplace) {
+		MarketplaceProperties.Form form = marketplaces.form(marketplace);
+		if (content.title().length() < form.titleMinLength()
+				|| content.description().length() < form.descriptionMinLength()) {
 			throw new FormFillingException(Reason.TEXT_TOO_SHORT,
 					"%s needs a title of at least %d and a description of at least %d characters".formatted(
-							payload.marketplace(), form.titleMinLength(), form.descriptionMinLength()));
+							marketplace, form.titleMinLength(), form.descriptionMinLength()));
 		}
 	}
 
-	private ListingForm toForm(ExportPayload payload) {
-		Map<String, String> attributes = new LinkedHashMap<>();
-		payload.attributes().forEach(attribute -> attributes.put(attribute.label(), attribute.value()));
-		List<List<String>> categories = Stream
-				.concat(Stream.of(payload.categoryPath()), payload.categoryAlternatives().stream())
-				.filter(path -> !path.isEmpty())
+	private ListingForm toForm(UUID itemId, Marketplace marketplace, FormContent content) {
+		List<byte[]> photos = content.photoIds().stream()
+				.map(photoId -> photoService.loadScaled(itemId, photoId, PHOTO_MAX_DIMENSION))
 				.toList();
-		List<byte[]> photos = itemService.get(payload.itemId()).photos().stream()
-				.map(photo -> photoService.loadScaled(payload.itemId(), photo.id(), PHOTO_MAX_DIMENSION))
-				.toList();
-		return new ListingForm(payload.marketplace(), properties.addresses().get(payload.marketplace()),
-				payload.title(), payload.description(), payload.price(), payload.condition(), attributes, categories,
+		return new ListingForm(marketplace, properties.addresses().get(marketplace), content.title(),
+				content.description(), content.price(), content.condition(), content.attributes(), content.categories(),
 				photos);
 	}
 
@@ -179,8 +170,8 @@ class FormFillingService {
 		executor.shutdownNow();
 	}
 
-	/** @param payload what the form was filled in with */
-	private record Run(ExportPayload payload, FormFilling filling) {
+	/** @param content what the form was filled in with */
+	private record Run(FormContent content, FormFilling filling) {
 	}
 
 	private record Key(UUID itemId, Marketplace marketplace) {

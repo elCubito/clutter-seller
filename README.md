@@ -10,8 +10,8 @@ A private, single-user app for quickly listing used items for sale.
 5. One click makes Claude fill in the "add listing" form of OLX or Vinted in your Chrome. A human always clicks "Publish".
 6. "Moje ogłoszenia" shows what is listed, what has been sold and what still has to be closed on the other service.
 
-> **Status:** filling in the form has been used on the real OLX and Vinted. The older extension in `extension/` does not recognize the current form of OLX and is not developed any more. See
-> [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** filling in the form has been used on the real OLX and Vinted. See [docs/PLAN.md](docs/PLAN.md) for the
+> roadmap.
 
 ## Installing
 
@@ -45,24 +45,6 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\create-shortcut.ps1
 Needed for filling in the forms. Install the [Claude extension](https://claude.ai/chrome), log in with the same account
 as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is not enough), and log in to OLX and Vinted.
 
-### The older extension (optional)
-
-Build it (Node.js 24):
-
-```sh
-cd extension
-npm ci
-npm run build
-```
-
-Install it in Chrome:
-
-1. Open `chrome://extensions` and turn on **Developer mode**.
-2. Click **Load unpacked** and choose `extension/dist`.
-3. Pin the extension, click its icon and enter the address of the app (`http://localhost:8080`, or the address of the
-   NAS), the user name and the password. Chrome asks for access to that address. If the question closes the popup, open
-   it again.
-
 ## Everyday use
 
 - **Phone:** **+ Nowy**, take photos, add a note about things a photo does not show (size, defects), send. The first
@@ -85,7 +67,6 @@ whole page of the form, including your name and phone number. All statuses are c
 |---|---|
 | App on the NAS | [docs/DEPLOY-SYNOLOGY.md](docs/DEPLOY-SYNOLOGY.md#updating) |
 | App on a PC | `git pull`, then start it again; the database is upgraded by itself |
-| Extension | `git pull`, `npm ci` and `npm run build` in `extension/`, then the reload icon on `chrome://extensions` |
 
 ## Backup
 
@@ -109,23 +90,19 @@ docker compose exec -T postgres pg_restore -U clutterseller -d clutterseller < c
 
 Without your own `POSTGRES_DB` and `POSTGRES_USER` in `.env`, both names are `clutterseller`. Run these commands in Git Bash or on Linux: `>` in Windows PowerShell damages binary files.
 
-The extension has nothing to back up except its settings.
-
 ## Development
 
 - **Backend:** Java 25, Spring Boot 4, Spring Data JPA, Flyway, PostgreSQL
 - **Frontend:** Angular 22, served by the backend
-- **Extension:** Chrome Manifest V3, TypeScript
 - **Tests:** JUnit 5, AssertJ, Testcontainers, Vitest, Playwright
 
 | Path | Contents |
 |---|---|
 | `pom.xml`, `src/` | Spring Boot backend (modular monolith, packages per feature) |
 | `frontend/` | Angular app; end-to-end tests in `frontend/e2e` |
-| `extension/` | Chrome extension; end-to-end tests in `extension/e2e` |
 | `compose.yaml` | PostgreSQL for local development |
 | `Dockerfile`, `docker-compose.prod.yml`, `scripts/` | Image for the NAS and its test |
-| `docs/` | Roadmap, deployment, saving the forms |
+| `docs/` | Roadmap, deployment |
 
 For frontend work, keep the backend running and start `npm start` in `frontend/`; <http://localhost:4200> reloads on
 changes and passes `/api` to the backend.
@@ -140,9 +117,6 @@ Docker must be running: integration tests start a throwaway PostgreSQL.
 cd frontend                                     # end-to-end, against the app built above, with a fake AI
 npx playwright install chromium
 npm run e2e
-
-cd ../extension                                 # on local pages; the tests cannot reach the real marketplaces
-npm run build && npm test && npm run e2e
 
 cd ..                                           # the image, as it runs on the NAS
 docker build -t clutter-seller:test . && bash scripts/smoke-test.sh clutter-seller:test
@@ -171,7 +145,6 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `POST` | `…/closure`, `…/resumption` | Closed: `{"reason": "EXPIRED"}` or `"WITHDRAWN"`; listed again: `{"url"}` |
 | `GET` | `/api/listings` | "Moje ogłoszenia": `view`, `marketplace`, `title` |
 | `GET` | `/api/marketplaces` | Length limits of the forms |
-| `GET` | `/api/export/items`, `/api/export/items/{id}?target=olx` | For the extension: items to list; values for one form |
 
 Photos are re-encoded on upload, so EXIF data, including the GPS position, never reaches the disk.
 
