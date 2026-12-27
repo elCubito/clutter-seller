@@ -58,7 +58,10 @@ export class ListingsApi {
     });
   }
 
-  record({ itemId, marketplace }: ListingEntry, action: ListingAction): Observable<void> {
+  record(
+    { itemId, marketplace }: Pick<ListingEntry, 'itemId' | 'marketplace'>,
+    action: ListingAction,
+  ): Observable<void> {
     const listing = `/api/items/${itemId}/listings/${marketplace}`;
     switch (action.type) {
       case 'sale':
