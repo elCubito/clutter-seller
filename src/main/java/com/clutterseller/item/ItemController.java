@@ -1,0 +1,73 @@
+package com.clutterseller.item;
+
+import java.util.List;
+import java.util.UUID;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+@RestController
+@RequestMapping("/api/items")
+class ItemController {
+
+	private final ItemService itemService;
+
+	ItemController(ItemService itemService) {
+		this.itemService = itemService;
+	}
+
+	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+	ResponseEntity<ItemDetails> create(@RequestPart List<MultipartFile> photos,
+			@RequestParam(required = false) @Size(max = Item.NOTE_MAX_LENGTH) String note) {
+		ItemDetails created = itemService.create(StringUtils.hasText(note) ? note.strip() : null, photos);
+		var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
+				.path("/{id}")
+				.buildAndExpand(created.id())
+				.toUri();
+		return ResponseEntity.created(location).body(created);
+	}
+
+	@GetMapping
+	List<ItemSummary> list() {
+		return itemService.findAll();
+	}
+
+	@GetMapping("/{id}")
+	ItemDetails get(@PathVariable UUID id) {
+		return itemService.get(id);
+	}
+
+	@DeleteMapping("/{id}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void delete(@PathVariable UUID id) {
+		itemService.delete(id);
+	}
+
+	@PutMapping("/{id}/photos/order")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void reorderPhotos(@PathVariable UUID id, @Valid @RequestBody PhotoOrder order) {
+		itemService.reorderPhotos(id, order.photoIds());
+	}
+
+	record PhotoOrder(@NotNull List<@NotNull UUID> photoIds) {
+	}
+
+}

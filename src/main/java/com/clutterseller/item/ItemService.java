@@ -1,0 +1,82 @@
+package com.clutterseller.item;
+
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import com.clutterseller.photo.PhotoDetails;
+import com.clutterseller.photo.PhotoService;
+import com.clutterseller.photo.ProcessedPhoto;
+import org.springframework.core.io.InputStreamSource;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Use cases around items. Entities stay inside: they are mapped to DTOs within the transaction, because lazy
+ * associations cannot be loaded after it ends (open-in-view is off).
+ */
+@Service
+public class ItemService {
+
+	private final ItemRepository items;
+
+	private final PhotoService photoService;
+
+	private final TransactionTemplate transaction;
+
+	private final Clock clock;
+
+	ItemService(ItemRepository items, PhotoService photoService, TransactionTemplate transaction, Clock clock) {
+		this.items = items;
+		this.photoService = photoService;
+		this.transaction = transaction;
+		this.clock = clock;
+	}
+
+	/**
+	 * Creates an item with photos in the given order; the first one becomes the main photo.
+	 */
+	public ItemDetails create(String note, List<? extends InputStreamSource> uploads) {
+		// Deliberately not @Transactional: decoding photos takes seconds and must not hold a database connection.
+		List<ProcessedPhoto> processedPhotos = photoService.process(uploads);
+		return transaction.execute(status -> {
+			Item item = items.save(new Item(note, clock.instant()));
+			return ItemDetails.of(item, photoService.store(item.getId(), processedPhotos));
+		});
+	}
+
+	/**
+	 * Returns all items, newest first.
+	 */
+	@Transactional(readOnly = true)
+	public List<ItemSummary> findAll() {
+		List<Item> all = items.findAllByOrderByCreatedAtDesc();
+		// One query for the photos of all items instead of one per item (N+1).
+		Map<UUID, List<PhotoDetails>> photos = photoService.findByItems(all.stream().map(Item::getId).toList());
+		return all.stream().map(item -> ItemSummary.of(item, photos.getOrDefault(item.getId(), List.of()))).toList();
+	}
+
+	@Transactional(readOnly = true)
+	public ItemDetails get(UUID id) {
+		return ItemDetails.of(find(id), photoService.findByItem(id));
+	}
+
+	@Transactional
+	public void reorderPhotos(UUID id, List<UUID> photoIds) {
+		find(id);
+		photoService.reorder(id, photoIds);
+	}
+
+	@Transactional
+	public void delete(UUID id) {
+		items.delete(find(id));
+		photoService.deleteFilesAfterCommit(id);
+	}
+
+	private Item find(UUID id) {
+		return items.findById(id).orElseThrow(() -> new ItemNotFoundException(id));
+	}
+
+}

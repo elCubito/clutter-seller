@@ -1,0 +1,22 @@
+package com.clutterseller.item;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import com.clutterseller.photo.PhotoDetails;
+
+/**
+ * An item on the list.
+ *
+ * @param mainPhotoId photo at position 0
+ */
+public record ItemSummary(UUID id, ItemStatus status, String note, Instant createdAt, int photoCount,
+		UUID mainPhotoId) {
+
+	static ItemSummary of(Item item, List<PhotoDetails> photos) {
+		return new ItemSummary(item.getId(), item.getStatus(), item.getNote().orElse(null), item.getCreatedAt(),
+				photos.size(), photos.isEmpty() ? null : photos.getFirst().id());
+	}
+
+}
