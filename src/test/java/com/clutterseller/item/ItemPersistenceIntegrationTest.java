@@ -139,8 +139,10 @@ class ItemPersistenceIntegrationTest {
 
 		int inserted = jdbc.sql("""
 				INSERT INTO item (id, version, status, failure_reason, draft, created_at, updated_at)
-				VALUES (gen_random_uuid(), 0, ?, ?, '{}', now(), now())
-				""").param(status.name()).param(reason).update();
+				VALUES (gen_random_uuid(), 0, ?, ?, ?, now(), now())
+				""").param(status.name()).param(reason)
+				// Readable by other tests that share the database.
+				.param(new DraftConverter().convertToDatabaseColumn(Drafts.JACKET)).update();
 
 		assertThat(inserted).isEqualTo(1);
 	}
