@@ -46,9 +46,13 @@ export type ListingAction =
 export class ListingsApi {
   private readonly http = inject(HttpClient);
 
-  /** Call in an injection context; loads again when the filter changes. */
-  overview(filter: () => ListingFilter) {
+  /**
+   * Call in an injection context; loads again when the filter or the revision changes. Unlike `reload()`, a new
+   * revision also replaces a request in progress, whose answer may already be outdated.
+   */
+  overview(filter: () => ListingFilter, revision: () => number) {
     return httpResource<ListingOverview>(() => {
+      revision();
       const { view, marketplace, title } = filter();
       return { url: '/api/listings', params: { view, title, ...(marketplace && { marketplace }) } };
     });

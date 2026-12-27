@@ -106,7 +106,8 @@ export class MyListings {
   private readonly api = inject(ListingsApi);
 
   protected readonly filter = signal<ListingFilter>({ view: 'ACTIVE', marketplace: '', title: '' });
-  protected readonly overview = this.api.overview(this.filter);
+  private readonly revision = signal(0);
+  protected readonly overview = this.api.overview(this.filter, this.revision);
   /** Stays in place while the next result is loading, so that the page does not jump. */
   protected readonly shown = linkedSignal<ListingOverview | undefined, ListingOverview | undefined>(
     {
@@ -155,7 +156,7 @@ export class MyListings {
       .record(listing, action)
       .pipe(finalize(() => this.busy.set(false)))
       .subscribe({
-        next: () => this.overview.reload(),
+        next: () => this.revision.update((revision) => revision + 1),
         error: (error: unknown) => this.actionError.set(errorMessage(error)),
       });
   }
