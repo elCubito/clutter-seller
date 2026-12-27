@@ -8,7 +8,7 @@ A private, single-user app for quickly listing used items for sale.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
 5. A custom Chrome extension fills in the "add listing" form on the open OLX/Vinted page. A human always clicks "Publish".
 
-> **Status:** Stage 6 – AI drafts and prices, review and approval, extension connected to the app (it does not fill in the forms yet). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** AI drafts and prices, review and approval, and an extension that fills in forms by the labels of their fields. The labels, limits and names used by OLX and Vinted are not verified yet, see [docs/FORM-FIXTURES.md](docs/FORM-FIXTURES.md). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Tech stack
 
@@ -72,7 +72,9 @@ Install it in Chrome:
 After an update, run `npm run build` again and click the reload icon on `chrome://extensions`.
 
 To use it, open the "add listing" form on OLX or Vinted, click the icon, choose an item and click **Przenieś dane**.
-The extension acts only after that click and never submits the form.
+The popup lists what it could not fill in, with buttons for copying. Fields that depend on the category appear after you
+pick one: click **Przenieś dane** again then, and only the missing fields are filled in. The extension acts only after
+that click and never submits the form.
 
 ## API
 

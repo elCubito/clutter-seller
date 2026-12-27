@@ -1,20 +1,61 @@
 <!doctype html>
 <html lang="pl">
-  <!-- SYNTHETIC page for tests of the mechanism. It does not show what the real form looks like. -->
-  <head>
-    <meta charset="utf-8" />
-    <title>olx</title>
-  </head>
+  <!--
+    SYNTHETIC page for tests of the mechanism. It does not show what the real form looks like.
+    Like in React, a control is redrawn from the state, which changes only when an input event brings a value the
+    element was not known to have.
+  -->
+  <head><meta charset="utf-8" /><title>olx</title></head>
   <body>
-    <form
-      onsubmit="
-        event.preventDefault();
-        document.body.dataset.submitted = 'true';
-      "
-    >
-      <label for="title">Tytuł ogłoszenia*</label><input id="title" name="title" />
-      <label for="description">Opis</label><textarea id="description" name="description"></textarea>
+    <form>
+      <label for="title">Tytuł ogłoszenia*</label><input id="title" />
+      <label for="description">Opis<span>*</span></label><textarea id="description"></textarea>
+      <label for="delivery">Cena wysyłki</label><input id="delivery" />
+      <label for="price">Cena</label><input id="price" inputmode="decimal" />
+      <label for="category">Kategoria</label>
+      <select id="category"><option></option><option>Kurtki</option><option>Płaszcze</option></select>
+      <fieldset><legend>Stan</legend>
+        <label><input type="radio" name="condition" /> Nowy</label>
+        <label><input type="radio" name="condition" id="good" /> Dobry</label>
+      </fieldset>
+      <input id="files" type="file" accept="image/*" multiple hidden />
+      <div id="attributes"></div>
       <button type="submit">Opublikuj</button>
     </form>
+    <script>
+      const state = {};
+      const track = (control) => {
+        const native = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(control), 'value');
+        let known = control.value;
+        Object.defineProperty(control, 'value', {
+          get: () => native.get.call(control),
+          set: (value) => native.set.call(control, (known = value)),
+        });
+        control.addEventListener('input', () => {
+          const value = native.get.call(control);
+          if (value !== known) {
+            state[control.id] = known = value;
+          }
+          setTimeout(() => native.set.call(control, state[control.id] ?? ''));
+        });
+      };
+      document.querySelectorAll('input:not([type=radio], [type=file]), textarea').forEach(track);
+      state.photos = [];
+      files.addEventListener('change', async () => {
+        for (const file of files.files) {
+          state.photos.push([file.name, file.type, (await file.arrayBuffer()).byteLength]);
+        }
+      });
+      category.addEventListener('change', () => {
+        attributes.innerHTML =
+          '<label for="brand">Marka</label><input id="brand" />' +
+          '<label for="size">Rozmiar</label><select id="size"><option></option><option value="7">M</option></select>';
+        track(brand);
+      });
+      document.querySelector('form').addEventListener('submit', (event) => {
+        event.preventDefault();
+        state.submitted = true;
+      });
+    </script>
   </body>
 </html>

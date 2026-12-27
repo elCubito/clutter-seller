@@ -33,26 +33,37 @@ function namesOf(control: FormControl): string[] {
     .filter(Boolean);
 }
 
+/** Finds a control whose name is exactly one of the labels; earlier labels win. */
+export function findByExactLabel(root: ParentNode, labels: readonly string[]): FormControl | null {
+  return find(root, labels, (name, label) => name === label);
+}
+
 /**
- * Finds a control by its visible label. An exact match wins over a label that only starts with the text, so that
- * "Cena" does not end up in "Cena wysyłki".
+ * Finds a control by its label or, when there is no such control, by the beginning of the label. Only for fields
+ * that no other one can be mistaken for: "Cena" would also match "Cena wysyłki".
  */
 export function findByLabel(root: ParentNode, labels: readonly string[]): FormControl | null {
-  const controls = Array.from(root.querySelectorAll(CONTROLS)).filter(isUsable);
-  const wanted = labels.map(normalize);
-  const matching = (matches: (name: string, label: string) => boolean) => {
-    for (const label of wanted) {
-      const found = controls.find((control) =>
-        namesOf(control).some((name) => matches(name, label)),
-      );
-      if (found) {
-        return found;
-      }
-    }
-    return null;
-  };
   return (
-    matching((name, label) => name === label) ??
-    matching((name, label) => name.startsWith(`${label} `) || name.startsWith(`${label},`))
+    findByExactLabel(root, labels) ??
+    find(
+      root,
+      labels,
+      (name, label) => /^[ ,(]/.test(name.slice(label.length)) && name.startsWith(label),
+    )
   );
+}
+
+function find(
+  root: ParentNode,
+  labels: readonly string[],
+  matches: (name: string, label: string) => boolean,
+): FormControl | null {
+  const controls = Array.from(root.querySelectorAll(CONTROLS)).filter(isUsable);
+  for (const label of labels.map(normalize)) {
+    const found = controls.find((control) => namesOf(control).some((name) => matches(name, label)));
+    if (found) {
+      return found;
+    }
+  }
+  return null;
 }

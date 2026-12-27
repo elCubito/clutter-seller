@@ -5,5 +5,6 @@ export default defineConfig({
   testDir: 'e2e',
   forbidOnly: !!process.env['CI'],
   reporter: [['list'], ['html', { open: 'never' }]],
-  workers: 2,
+  fullyParallel: true,
+  workers: 3,
 });

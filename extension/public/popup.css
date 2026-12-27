@@ -115,3 +115,23 @@ button:disabled {
   padding: 0;
   list-style: none;
 }
+
+#report li {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+
+#report span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+#report button {
+  flex: none;
+  padding: 3px 8px;
+}

@@ -1,3 +1,4 @@
+import { PHOTO_SIZE } from './backend';
 import { expect, LAN_ADDRESS, test } from './extension';
 
 test('connects to the backend, sends the item to the form and records the listing', async ({
@@ -8,9 +9,6 @@ test('connects to the backend, sends the item to the form and records the listin
 }) => {
   const site = await context.newPage();
   await site.goto('https://www.olx.pl/form');
-  const received = site.waitForEvent('console', (message) =>
-    message.text().startsWith('Clutter Seller'),
-  );
 
   const page = await popup.open(site);
   await popup.configure(address);
@@ -19,13 +17,44 @@ test('connects to the backend, sends the item to the form and records the listin
   await page.getByRole('button', { name: 'Przenieś dane' }).click();
   await expect(page.getByRole('status')).toContainText('Przeniesiono');
 
-  const data = await (await received).args()[1]!.jsonValue();
-  expect(data).toMatchObject({ title: 'Kurtka <b>zimowa</b>', price: 70.5 });
-  expect(data.photos.map((photo: { base64: string }) => photo.base64.slice(0, 5))).toEqual([
-    'iVBOR',
-    'iVBOR',
-  ]);
-  expect(await site.evaluate(() => document.body.dataset['submitted'])).toBeUndefined();
+  // Read from the state of the page, which has to notice the changes like it notices typing.
+  await expect
+    .poll(() => site.evaluate('state'))
+    .toEqual({
+      title: 'Kurtka <b>zimowa</b>',
+      description: 'Ciepła kurtka.\nMała plamka <script>alert(1)</script>',
+      price: '70,50',
+      photos: [
+        ['photo-1.jpg', 'image/jpeg', PHOTO_SIZE],
+        ['photo-2.jpg', 'image/jpeg', PHOTO_SIZE],
+      ],
+    });
+  await expect(site.getByLabel('Tytuł ogłoszenia')).toHaveValue('Kurtka <b>zimowa</b>');
+  await expect(site.getByLabel('Dobry')).toBeChecked();
+  await expect(site.getByLabel('Cena wysyłki')).toHaveValue('');
+
+  // The fields that depend on the category are filled in with the next transfer.
+  const report = (label: string) => popup.page.getByRole('listitem').filter({ hasText: label });
+  await expect(report('Kategoria')).toContainText('✎ Kategoria: Moda > Kurtki');
+  await expect(report('Marka')).toContainText('✎ Marka: Zara');
+  await site.getByLabel('Kategoria').selectOption('Kurtki');
+  await site.getByLabel('Tytuł ogłoszenia').fill('Poprawiony tytuł');
+  await popup.open(site);
+  await expect(report('Marka')).toContainText('✎ Marka: Zara');
+  await popup.page.getByRole('button', { name: 'Przenieś dane' }).click();
+  await expect(report('Marka')).toContainText('✓ Marka');
+  await expect(site.getByLabel('Rozmiar')).toHaveValue('7');
+  // The page replaces the fields when the category changes.
+  await site.getByLabel('Kategoria').selectOption('Płaszcze');
+  await expect(site.getByLabel('Marka')).toHaveValue('');
+  await popup.page.getByRole('button', { name: 'Przenieś dane' }).click();
+  await expect(site.getByLabel('Marka')).toHaveValue('Zara');
+  expect(await site.evaluate('state')).toMatchObject({
+    title: 'Poprawiony tytuł',
+    brand: 'Zara',
+    photos: { length: 2 },
+  });
+  expect(await site.evaluate('state.submitted')).toBeUndefined();
 
   // After publishing, the user opens the popup on the page of the listing.
   await site.goto('https://www.olx.pl/oferta/1');
@@ -98,21 +127,15 @@ test('passes many large photos to the page', async ({ context, popup, backend, a
   backend.photo = Buffer.alloc(1_500_000, 7);
   const site = await context.newPage();
   await site.goto('https://www.olx.pl/form');
-  const received = site.waitForEvent('console', (message) =>
-    message.text().startsWith('Clutter Seller'),
-  );
   const page = await popup.open(site);
   await popup.configure(address);
 
   await page.getByRole('button', { name: 'Przenieś dane' }).click();
 
   await expect(page.getByRole('status')).toContainText('Przeniesiono', { timeout: 20_000 });
-  const lengths = await (
-    await received
-  )
-    .args()[1]!
-    .evaluate((data) => data.photos.map((photo: { base64: string }) => photo.base64.length));
-  expect(lengths).toEqual(Array(20).fill(2_000_000));
+  await expect
+    .poll(() => site.evaluate('state.photos.map(([, , size]) => size)'))
+    .toEqual(Array(20).fill(1_500_000));
 });
 
 test('lets the settings be corrected while the server does not answer', async ({
@@ -165,4 +188,35 @@ test('locks the choice while data is being transferred', async ({
 
   await expect(page.getByRole('status')).toContainText('Przeniesiono');
   await expect(page.getByLabel('Vinted')).toBeEnabled();
+});
+
+test('leaves custom dropdowns to the user', async ({ context, popup, address }) => {
+  const site = await context.newPage();
+  await site.goto('https://www.vinted.pl/form');
+  const page = await popup.open(site);
+  await popup.configure(address);
+  await page.getByRole('button', { name: 'Przenieś dane' }).click();
+
+  await expect(page.getByRole('listitem').filter({ hasText: 'Stan' })).toContainText(
+    '✎ Stan: Dobry',
+  );
+  await expect(page.getByRole('button', { name: 'Kopiuj: Stan' })).toBeVisible();
+  await expect(site.getByLabel('Stan')).toHaveValue('');
+  await expect(site.getByLabel('Tytuł')).toHaveValue('Kurtka <b>zimowa</b>');
+});
+
+test('keeps saying that some photos did not fit', async ({ context, popup, address }) => {
+  const site = await context.newPage();
+  await site.goto('https://www.olx.pl/form');
+  await site.evaluate(() => document.querySelector('#files')!.removeAttribute('multiple'));
+  const page = await popup.open(site);
+  await popup.configure(address);
+  const photos = page.getByRole('listitem').filter({ hasText: 'Zdjęcia' });
+
+  for (let transfer = 0; transfer < 2; transfer++) {
+    await page.getByRole('button', { name: 'Przenieś dane' }).click();
+    await expect(page.getByRole('status')).toContainText('Przeniesiono');
+    await expect(photos).toContainText('Dodano 1 z 2.');
+  }
+  expect(await site.evaluate('state.photos.length')).toBe(1);
 });
