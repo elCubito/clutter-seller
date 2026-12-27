@@ -7,8 +7,9 @@ A private, single-user app for quickly listing used items for sale.
 3. AI searches the web for similar offers; the app computes price statistics and suggests a price.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
 5. A custom Chrome extension fills in the "add listing" form on the open OLX/Vinted page. A human always clicks "Publish".
+6. "Moje ogłoszenia" shows what is listed, what has been sold and what still has to be closed on the other service.
 
-> **Status:** AI drafts and prices, review and approval, and an extension that fills in forms by the labels of their fields. The labels, limits and names used by OLX and Vinted are not verified yet, see [docs/FORM-FIXTURES.md](docs/FORM-FIXTURES.md). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** AI drafts and prices, review and approval, tracking of listings, and an extension that fills in forms by the labels of their fields. The labels, limits and names used by OLX and Vinted are not verified yet, see [docs/FORM-FIXTURES.md](docs/FORM-FIXTURES.md). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Tech stack
 

@@ -118,6 +118,12 @@ public class Listing {
 		activate(url, now);
 	}
 
+	/** Corrects the link of an active listing. */
+	void changeUrl(String url) {
+		require(status == ListingStatus.ACTIVE, "given another link");
+		this.url = marketplace.requireListingUrl(url);
+	}
+
 	/** Reverts a sale recorded by mistake; the listing continues as if nothing happened. */
 	void undoSale() {
 		require(isSold(), "reverted to unsold");

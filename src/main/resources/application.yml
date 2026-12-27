@@ -44,10 +44,15 @@ clutter:
       timeout: 5m
       max-turns: 30
 
+  # Listings can be marked when they are about to expire. That takes the number of days before the end, and
+  # validity-days of the marketplaces below. Without them nothing is marked.
+  expiry-warning-days: ${CLUTTER_EXPIRY_WARNING_DAYS:}
+
   # Limits and labels are placeholders, NOT read from the real forms yet. Stages 7 and 8 replace them with the values
   # found in the saved HTML of the forms.
   marketplaces:
     olx:
+      validity-days: ${CLUTTER_OLX_VALIDITY_DAYS:}
       title-max-length: 50
       description-max-length: 2000
       conditions:
@@ -62,6 +67,7 @@ clutter:
         medium: Średnia
         large: Duża
     vinted:
+      validity-days: ${CLUTTER_VINTED_VALIDITY_DAYS:}
       title-max-length: 50
       description-max-length: 2000
       conditions:

@@ -11,18 +11,23 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * What the listing form of each marketplace accepts and how it words its options.
+ *
+ * @param expiryWarningDays how long before its end a listing is marked; null for no such marking
  */
 @Validated
 @ConfigurationProperties("clutter")
-public record MarketplaceProperties(@NotNull Map<Marketplace, @Valid Form> marketplaces) {
+public record MarketplaceProperties(@NotNull Map<Marketplace, @Valid Form> marketplaces,
+		@Positive Integer expiryWarningDays) {
 
 	/**
 	 * Listing form of one marketplace.
 	 * @param conditions label of every condition
 	 * @param packageSizes label of every parcel size
+	 * @param validityDays how long a listing lasts; null when unknown, then nothing is marked as expired
 	 */
 	public record Form(@Positive int titleMaxLength, @Positive int descriptionMaxLength,
-			@NotNull Map<ItemCondition, String> conditions, @NotNull Map<PackageSize, String> packageSizes) {
+			@NotNull Map<ItemCondition, String> conditions, @NotNull Map<PackageSize, String> packageSizes,
+			@Positive Integer validityDays) {
 
 		public Form {
 			requireAll(ItemCondition.values(), conditions, "conditions");

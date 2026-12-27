@@ -39,7 +39,7 @@ class ClaudeCodeTest {
 	private static final JsonMapper JSON = JsonMapper.shared();
 
 	private static final MarketplaceProperties MARKETPLACES = new MarketplaceProperties(
-			Map.of(Marketplace.OLX, form(77, 5000), Marketplace.VINTED, form(99, 3333)));
+			Map.of(Marketplace.OLX, form(77, 5000), Marketplace.VINTED, form(99, 3333)), null);
 
 	private static final List<Resource> PHOTOS =
 			List.of(new ByteArrayResource(new byte[] { 1 }), new ByteArrayResource(new byte[] { 2 }));
@@ -152,7 +152,7 @@ class ClaudeCodeTest {
 	private static Form form(int titleMaxLength, int descriptionMaxLength) {
 		return new Form(titleMaxLength, descriptionMaxLength,
 				Stream.of(ItemCondition.values()).collect(Collectors.toMap(value -> value, Enum::name)),
-				Stream.of(PackageSize.values()).collect(Collectors.toMap(value -> value, Enum::name)));
+				Stream.of(PackageSize.values()).collect(Collectors.toMap(value -> value, Enum::name)), null);
 	}
 
 	private static ClaudeCodeListingGenerator generator(String scenario) {

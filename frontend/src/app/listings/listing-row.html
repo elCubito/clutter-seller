@@ -1,0 +1,159 @@
+@let entry = listing();
+<article
+  class="card"
+  [class.closed]="entry.view === 'CLOSED'"
+  [attr.aria-label]="entry.title + ', ' + name()"
+>
+  @if (entry.mainPhotoId; as photoId) {
+    <img [src]="thumbnailUrl(entry.itemId, photoId)" alt="" loading="lazy" />
+  }
+  <div class="content">
+    <div class="row">
+      <a [routerLink]="['/items', entry.itemId]" class="title">{{ entry.title }}</a>
+      <span class="badge">{{ name() }}</span>
+      @switch (entry.closeReason) {
+        @case ('SOLD') {
+          <span class="badge neutral">Sprzedane</span>
+        }
+        @case ('EXPIRED') {
+          <span class="badge neutral">Wygasło</span>
+        }
+        @case ('WITHDRAWN') {
+          <span class="badge neutral">Wycofane</span>
+        }
+      }
+      @switch (entry.expiry) {
+        @case ('SOON') {
+          <span class="badge warn">Wkrótce wygasa</span>
+        }
+        @case ('EXPIRED') {
+          <span class="badge error">Pewnie już wygasło</span>
+        }
+      }
+    </div>
+    <p class="muted">
+      @if (entry.soldPrice !== null) {
+        Sprzedane za {{ entry.soldPrice | currency: 'PLN' : 'symbol-narrow' : '1.0-2' }} ·
+      } @else if (entry.price !== null) {
+        {{ entry.price | currency: 'PLN' : 'symbol-narrow' : '1.0-2' }} ·
+      }
+      wystawione {{ entry.listedAt | date: 'd MMM y' }}
+      @if (entry.closedAt) {
+        · zakończone {{ entry.closedAt | date: 'd MMM y' }} (po: {{ age() }})
+      } @else {
+        ({{ age() }})
+      }
+    </p>
+    <a [href]="entry.url" target="_blank" rel="noopener noreferrer">Otwórz na {{ name() }} ↗</a>
+
+    @if (locked()) {
+      <p class="muted">
+        Poprawiasz ten przedmiot. Zatwierdź go ponownie, żeby zmieniać ogłoszenia.
+      </p>
+    } @else {
+      <div class="row actions">
+        @switch (entry.view) {
+          @case ('ACTIVE') {
+            <button type="button" [attr.aria-expanded]="open() === 'sale'" (click)="toggle('sale')">
+              Sprzedane
+            </button>
+            <button
+              type="button"
+              [attr.aria-expanded]="open() === 'closure'"
+              (click)="toggle('closure')"
+            >
+              Zamknij
+            </button>
+            <button type="button" [attr.aria-expanded]="open() === 'url'" (click)="toggle('url')">
+              Edytuj link
+            </button>
+          }
+          @case ('TO_CLOSE') {
+            <button
+              type="button"
+              class="primary"
+              [disabled]="busy()"
+              (click)="record({ type: 'closure', reason: 'WITHDRAWN' })"
+            >
+              Zamknięte na {{ name() }}
+            </button>
+            <button type="button" [attr.aria-expanded]="open() === 'url'" (click)="toggle('url')">
+              Edytuj link
+            </button>
+          }
+          @case ('CLOSED') {
+            @if (entry.closeReason === 'SOLD') {
+              <button type="button" [disabled]="busy()" (click)="record({ type: 'undo-sale' })">
+                Cofnij sprzedaż
+              </button>
+            } @else if (entry.itemStatus !== 'SOLD') {
+              <button
+                type="button"
+                [attr.aria-expanded]="open() === 'resumption'"
+                (click)="toggle('resumption')"
+              >
+                Wznów
+              </button>
+            }
+          }
+        }
+      </div>
+    }
+
+    @switch (open()) {
+      @case ('sale') {
+        <form class="row" (submit)="submitSale($event, price)">
+          <label>
+            Cena sprzedaży (zł, opcjonalnie)
+            <input
+              #price
+              type="number"
+              min="0.01"
+              max="99999999"
+              step="0.01"
+              inputmode="decimal"
+              [value]="entry.price ?? ''"
+            />
+          </label>
+          <button type="submit" class="primary" [disabled]="busy()">Zapisz sprzedaż</button>
+        </form>
+      }
+      @case ('closure') {
+        <div class="row" role="group" aria-label="Powód zamknięcia">
+          <button
+            type="button"
+            [disabled]="busy()"
+            (click)="record({ type: 'closure', reason: 'EXPIRED' })"
+          >
+            Wygasło
+          </button>
+          <button
+            type="button"
+            [disabled]="busy()"
+            (click)="record({ type: 'closure', reason: 'WITHDRAWN' })"
+          >
+            Wycofane przeze mnie
+          </button>
+        </div>
+      }
+      @case ('resumption') {
+        <form class="row" (submit)="submitUrl($event, 'resumption', link.value)">
+          <label>
+            Link do nowego ogłoszenia
+            <input #link type="url" required maxlength="2048" />
+          </label>
+          <button type="submit" class="primary" [disabled]="busy()">Zapisz wznowienie</button>
+        </form>
+      }
+      @case ('url') {
+        <form class="row" (submit)="submitUrl($event, 'url', link.value)">
+          <label>
+            Poprawny link
+            <input #link type="url" required maxlength="2048" [value]="entry.url" />
+          </label>
+          <button type="submit" class="primary" [disabled]="busy()">Zapisz link</button>
+        </form>
+      }
+    }
+  </div>
+</article>
