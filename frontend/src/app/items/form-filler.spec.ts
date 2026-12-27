@@ -22,7 +22,7 @@ describe('FormFiller', () => {
     return { http, fixture, element: fixture.nativeElement as HTMLElement };
   }
 
-  it('starts filling in and cannot be started twice', async () => {
+  it('starts filling in, which can then only be stopped', async () => {
     const { http, fixture, element } = await render({});
     element.querySelector('button')!.click();
     http.expectOne({ method: 'POST', url: URL }).flush(null);
@@ -33,7 +33,31 @@ describe('FormFiller', () => {
     await fixture.whenStable();
 
     expect(element.textContent).toContain('Wypełniam formularz OLX');
-    expect(element.querySelector('button')).toBeNull();
+    const buttons = element.querySelectorAll('button');
+    expect([...buttons].map((button) => button.textContent!.trim())).toEqual(['Zatrzymaj']);
+
+    buttons[0].click();
+    http.expectOne({ method: 'DELETE', url: URL }).flush(null);
+    fixture.detectChanges();
+    http
+      .expectOne({ method: 'GET', url: URL })
+      .flush({ supported: true, status: 'STOPPED', failureReason: null, toCheck: [] });
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain('Wypełnianie zatrzymane');
+  });
+
+  it('asks before filling in a second form', async () => {
+    const { http, element } = await render({ status: 'FILLED' });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+    element.querySelector('button')!.click();
+    http.expectNone({ method: 'POST', url: URL });
+    ask.mockReturnValue(true);
+    element.querySelector('button')!.click();
+
+    http.expectOne({ method: 'POST', url: URL });
+    ask.mockRestore();
   });
 
   it('shows remarks and leaves publishing to the user', async () => {

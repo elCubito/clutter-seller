@@ -16,6 +16,9 @@ record FormFilling(boolean supported, Status status, FailureReason failureReason
 	enum Status {
 		RUNNING, FILLED, LOGIN_REQUIRED, FAILED,
 
+		/** The owner stopped it, so the form may be filled in partly. */
+		STOPPED,
+
 		/** The form was filled in, but the item has been changed since then. */
 		OUTDATED
 	}

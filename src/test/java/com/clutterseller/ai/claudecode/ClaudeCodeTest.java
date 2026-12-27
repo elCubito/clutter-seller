@@ -108,6 +108,23 @@ class ClaudeCodeTest {
 	}
 
 	@Test
+	void endsTheProcessWhenInterrupted() throws InterruptedException {
+		Set<Long> before = children();
+		ClaudeCodeRunner runner = new ClaudeCodeRunner(properties(fake("hang"), Duration.ofSeconds(30)), JSON);
+		Thread run = Thread.ofPlatform().start(() -> assertThatExceptionOfType(AiException.class)
+				.isThrownBy(() -> runner.run("system", "prompt", "{}", Set.of(), ClaudeCodeRunner.Workspace.EMPTY)));
+		for (int attempt = 0; attempt < 100 && before.containsAll(children()); attempt++) {
+			Thread.sleep(50);
+		}
+		assertThat(before.containsAll(children())).isFalse();
+
+		run.interrupt();
+
+		assertThat(run.join(Duration.ofSeconds(10))).isTrue();
+		assertThat(before).containsAll(children());
+	}
+
+	@Test
 	void allowsOnlyGivenToolsAndPassesSchemaIntact() {
 		String schema = "{\"type\": \"object\", \"required\": [\"a b\"]}";
 

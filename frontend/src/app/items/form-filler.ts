@@ -1,5 +1,5 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
-import { finalize } from 'rxjs';
+import { finalize, Observable } from 'rxjs';
 import { autoReload } from '../core/auto-reload';
 import { errorMessage } from '../core/error-message';
 import { ItemsApi, Marketplace } from '../core/items-api';
@@ -16,6 +16,13 @@ import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
             <p class="notice" role="status">
               Wypełniam formularz {{ name() }} w Chrome na komputerze. Trwa to zwykle 1–3 minuty.
               Nie zamykaj karty i nic w niej nie klikaj.
+            </p>
+            <button type="button" [disabled]="busy()" (click)="stop()">Zatrzymaj</button>
+          }
+          @case ('STOPPED') {
+            <p class="notice" role="status">
+              Wypełnianie zatrzymane. Formularz może być wypełniony tylko częściowo, więc zamknij
+              jego kartę w Chrome.
             </p>
           }
           @case ('FILLED') {
@@ -117,14 +124,24 @@ export class FormFiller {
   }
 
   protected start(): void {
+    if (
+      this.state()?.status !== 'FILLED' ||
+      confirm('Formularz jest już wypełniony. Otworzyć i wypełnić drugi od nowa?')
+    ) {
+      this.run(this.api.fillForm(this.itemId(), this.marketplace()));
+    }
+  }
+
+  protected stop(): void {
+    this.run(this.api.stopFillingForm(this.itemId(), this.marketplace()));
+  }
+
+  private run(request: Observable<void>): void {
     this.busy.set(true);
     this.error.set('');
-    this.api
-      .fillForm(this.itemId(), this.marketplace())
-      .pipe(finalize(() => this.busy.set(false)))
-      .subscribe({
-        next: () => this.filling.reload(),
-        error: (error: unknown) => this.error.set(errorMessage(error)),
-      });
+    request.pipe(finalize(() => this.busy.set(false))).subscribe({
+      next: () => this.filling.reload(),
+      error: (error: unknown) => this.error.set(errorMessage(error)),
+    });
   }
 }

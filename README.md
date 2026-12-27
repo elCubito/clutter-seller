@@ -10,8 +10,7 @@ A private, single-user app for quickly listing used items for sale.
 5. One click makes Claude fill in the "add listing" form of OLX or Vinted in your Chrome. A human always clicks "Publish".
 6. "Moje ogłoszenia" shows what is listed, what has been sold and what still has to be closed on the other service.
 
-> **Status:** filling in the form has been used on the real OLX. For Vinted it is new and has been tried only on a local
-> imitation of its form. The older extension in `extension/` does not recognize the current form of OLX and is not developed any more. See
+> **Status:** filling in the form has been used on the real OLX and Vinted. The older extension in `extension/` does not recognize the current form of OLX and is not developed any more. See
 > [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Installing
@@ -71,7 +70,7 @@ Install it in Chrome:
 - **PC:** open the item, correct the description and the price, choose the services, **Zatwierdź do wystawienia**.
 - **Listing:** click **Wystaw na OLX** or **Wystaw na Vinted** in the item. A new tab opens in Chrome and the form
   fills in, which takes 1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish
-  yourself. The app lists what needs your attention.
+  yourself. The app lists what needs your attention. **Zatrzymaj** stops it.
 - **After publishing:** paste the link in the item and click **Oznacz jako wystawione**.
 - **After a sale:** open the item, choose where it was sold, enter the final price and click **Zapisz sprzedaż** (or use
   **Sprzedane** in "Moje ogłoszenia"). If the item is also listed on the other service, it moves to
@@ -167,7 +166,7 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `POST`, `DELETE` | `/api/items/{id}/approval` | Approve for `{"marketplaces": ["OLX", "VINTED"]}`; take back for editing |
 | `POST` | `/api/items/{id}/listings/{marketplace}/publication` | Published: `{"url"}` |
 | `PUT` | `…/url` | Correct the link: `{"url"}` |
-| `GET`, `POST` | `…/form` | State of filling in the form in Chrome; start it |
+| `GET`, `POST`, `DELETE` | `…/form` | State of filling in the form in Chrome; start it; stop it |
 | `POST`, `DELETE` | `…/sale` | Sold: `{"price"}` (optional); undo |
 | `POST` | `…/closure`, `…/resumption` | Closed: `{"reason": "EXPIRED"}` or `"WITHDRAWN"`; listed again: `{"url"}` |
 | `GET` | `/api/listings` | "Moje ogłoszenia": `view`, `marketplace`, `title` |
