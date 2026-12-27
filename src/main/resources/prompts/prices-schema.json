@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["offers"],
+  "properties": {
+    "offers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["title", "price", "condition", "source", "url"],
+        "properties": {
+          "title": { "type": "string" },
+          "price": { "type": "number" },
+          "condition": { "type": ["string", "null"] },
+          "source": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    }
+  }
+}

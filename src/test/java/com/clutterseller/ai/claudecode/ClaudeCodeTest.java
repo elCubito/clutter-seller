@@ -3,6 +3,7 @@ package com.clutterseller.ai.claudecode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
+import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,6 +19,7 @@ import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
 import com.clutterseller.item.MarketplaceProperties.Limits;
+import com.clutterseller.pricing.Offer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -61,6 +63,20 @@ class ClaudeCodeTest {
 		assertThatExceptionOfType(AiException.class)
 				.isThrownBy(() -> generator(scenario).generate(null, PHOTOS))
 				.satisfies(e -> assertThat(e.reason()).isEqualTo(reason));
+	}
+
+	@Test
+	void returnsUsableOffersWithoutRepetitions() {
+		assertThat(researcher("offers").findOffers(Drafts.JACKET)).containsExactly(
+				new Offer("Kurtka Zara M", new BigDecimal("80"), "Bardzo dobry", "OLX", "https://example.com/1"),
+				new Offer("Zara kurtka", new BigDecimal("61.5"), null, "Vinted", "https://example.com/2"));
+	}
+
+	@Test
+	void answerWithoutOffersIsInvalid() {
+		assertThatExceptionOfType(AiException.class)
+				.isThrownBy(() -> researcher("incomplete").findOffers(Drafts.JACKET))
+				.satisfies(e -> assertThat(e.reason()).isEqualTo(FailureReason.INVALID_OUTPUT));
 	}
 
 	@Test
@@ -133,6 +149,11 @@ class ClaudeCodeTest {
 	private static ClaudeCodeListingGenerator generator(String scenario) {
 		return new ClaudeCodeListingGenerator(
 				new ClaudeCodeRunner(properties(fake(scenario), Duration.ofSeconds(30)), JSON), MARKETPLACES, JSON);
+	}
+
+	private static ClaudeCodePriceResearcher researcher(String scenario) {
+		return new ClaudeCodePriceResearcher(
+				new ClaudeCodeRunner(properties(fake(scenario), Duration.ofSeconds(30)), JSON), JSON);
 	}
 
 	private static ClaudeCodeRunner echo() {

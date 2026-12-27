@@ -27,6 +27,15 @@ public final class FakeClaude {
 			"vinted":{"path":[],"alternatives":[]}},\
 			"searchPhrases":["kurtka zimowa zara m"]}""";
 
+	/** The third one is unusable and the last one repeats the first. */
+	static final String OFFERS = """
+			{"offers":[\
+			{"title":"Kurtka Zara M","price":80,"condition":"Bardzo dobry","source":"OLX","url":"https://example.com/1"},\
+			{"title":"Zara kurtka","price":61.5,"condition":null,"source":"Vinted","url":"https://example.com/2"},\
+			{"title":"Hack","price":1,"condition":null,"source":"OLX","url":"javascript:alert(1)"},\
+			{"title":"Gratis","price":0,"condition":null,"source":"OLX","url":"https://example.com/3"},\
+			{"title":"Kurtka Zara M","price":80,"condition":null,"source":"OLX","url":"https://example.com/1"}]}""";
+
 	private FakeClaude() {
 	}
 
@@ -34,6 +43,9 @@ public final class FakeClaude {
 		List<String> options = Arrays.asList(args).subList(1, args.length);
 		switch (args[0]) {
 			case "listing" -> print("success", false, null, "", LISTING);
+			case "offers" -> print("success", false, null, "", OFFERS);
+			// Tells the two kinds of work apart, for the end-to-end tests.
+			case "all" -> print("success", false, null, "", options.contains("Read") ? LISTING : OFFERS);
 			case "echo" -> print("success", false, null, "", describeCall(options));
 			case "incomplete" -> print("success", false, null, "", "{\"title\":\"Kurtka\"}");
 			case "text-only" -> print("success", false, null, "I cannot help with that.", null);

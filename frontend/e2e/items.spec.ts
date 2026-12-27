@@ -25,6 +25,8 @@ test('adds an item from photos, reorders them and deletes the item', async ({ pa
   await expect(page.getByRole('heading', { name: 'Kurtka zimowa Zara M' })).toBeVisible();
   await expect(page.getByText('Mała plamka na rękawie.')).toBeVisible();
   await expect(page.getByText(`Twoja notatka: ${note}`)).toBeVisible();
+  await expect(page.getByText('Sugerowana cena: 70 zł')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Zara kurtka' })).toBeVisible();
   await expectAccessible(page);
   const first = page.locator('app-photo-strip img').first();
   await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400);

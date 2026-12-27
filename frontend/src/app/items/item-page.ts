@@ -2,26 +2,18 @@ import { DatePipe } from '@angular/common';
 import { Component, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
+import { AI_FAILURES } from '../core/labels';
 import { errorMessage } from '../core/error-message';
-import { FailureReason, isWaitingForAi, ItemsApi, refreshDelay } from '../core/items-api';
+import { isWaitingForAi, ItemsApi, refreshDelay } from '../core/items-api';
 import { autoReload } from '../core/auto-reload';
 import { DraftView } from './draft-view';
 import { PhotoStrip } from './photo-strip';
+import { PriceCard } from './price-card';
 import { StatusBadge } from './status-badge';
-
-const FAILURES: Record<FailureReason, string> = {
-  INVALID_OUTPUT:
-    'AI nie przygotowało poprawnego opisu. Spróbuj ponownie, ewentualnie z lepszymi zdjęciami.',
-  TIMEOUT: 'AI nie zdążyło odpowiedzieć. Spróbuj ponownie.',
-  RATE_LIMITED:
-    'Wyczerpany limit subskrypcji Claude. Aplikacja sama spróbuje ponownie za jakiś czas.',
-  UNAVAILABLE:
-    'Nie można połączyć się z AI. Sprawdź internet i token CLAUDE_CODE_OAUTH_TOKEN, potem spróbuj ponownie.',
-};
 
 @Component({
   selector: 'app-item-page',
-  imports: [DatePipe, DraftView, PhotoStrip, RouterLink, StatusBadge],
+  imports: [DatePipe, DraftView, PhotoStrip, PriceCard, RouterLink, StatusBadge],
   template: `
     <div class="stack">
       <a routerLink="/items">← Przedmioty</a>
@@ -41,7 +33,7 @@ const FAILURES: Record<FailureReason, string> = {
         </div>
         <p class="muted">Dodano {{ current.createdAt | date: 'd MMMM y, HH:mm' }}</p>
         @if (current.failureReason; as reason) {
-          <p class="notice error">{{ failureText(reason) }}</p>
+          <p class="notice error">{{ failures[reason] }}</p>
         } @else if (isWaitingForAi(current.status)) {
           <p class="notice" role="status">
             AI przygotowuje opis. Zwykle trwa to około minuty, a strona odświeży się sama.
@@ -49,6 +41,10 @@ const FAILURES: Record<FailureReason, string> = {
         }
         @if (current.draft; as draft) {
           <app-draft-view [draft]="draft" />
+          <!-- Created anew for every draft, because a new draft also starts a new search for prices. -->
+          @for (version of [current.updatedAt]; track version) {
+            <app-price-card [itemId]="current.id" />
+          }
         }
         @if (current.note && current.draft) {
           <p class="muted">Twoja notatka: {{ current.note }}</p>
@@ -89,14 +85,11 @@ export class ItemPage {
   protected readonly busy = signal(false);
   protected readonly actionError = signal('');
   protected readonly errorMessage = errorMessage;
+  protected readonly failures = AI_FAILURES;
   protected readonly isWaitingForAi = isWaitingForAi;
 
   constructor() {
     autoReload(this.item, (item) => refreshDelay(item.status));
-  }
-
-  protected failureText(reason: FailureReason): string {
-    return FAILURES[reason];
   }
 
   protected generate(): void {
