@@ -143,15 +143,26 @@ class ClaudeCodeTest {
 	@Test
 	void reportsFilledFormAndPhotosThatDidNotFit() {
 		FormFiller.Result result = new ClaudeCodeFormFiller(
-				new ClaudeCodeRunner(properties(fake("form"), Duration.ofSeconds(30)), JSON), JSON).fill(form(9));
+				new ClaudeCodeRunner(properties(fake("form"), Duration.ofSeconds(30)), JSON), JSON).fill(form(Marketplace.OLX, 9));
 
 		assertThat(result.outcome()).isEqualTo(FormFiller.Outcome.FILLED);
 		assertThat(result.toCheck()).containsExactly("Sprawdź kategorię.",
 				"Dodano tylko 8 z 9 zdjęć, bo więcej nie mieści się w formularzu.");
 	}
 
-	private static ListingForm form(int photos) {
-		return new ListingForm(Marketplace.OLX, URI.create("https://example.com/"), "Kurtka", "Ciepła.",
+	@Test
+	void fillsInFormOfEveryMarketplace() {
+		for (Marketplace marketplace : Marketplace.values()) {
+			FormFiller.Result result = new ClaudeCodeFormFiller(
+					new ClaudeCodeRunner(properties(fake("form"), Duration.ofSeconds(30)), JSON), JSON)
+					.fill(form(marketplace, 8));
+
+			assertThat(result.toCheck()).as(marketplace.name()).containsExactly("Sprawdź kategorię.");
+		}
+	}
+
+	private static ListingForm form(Marketplace marketplace, int photos) {
+		return new ListingForm(marketplace, URI.create("https://example.com/"), "Kurtka", "Ciepła.",
 				new BigDecimal("80"), "Używane", Map.of("Rozmiar", "M"), List.of(),
 				Collections.nCopies(photos, new byte[] { 1 }));
 	}

@@ -85,6 +85,21 @@ class FormFillingIntegrationTest {
 	}
 
 	@Test
+	void fillsInTheFormOfVinted() {
+		UUID id = approvedItem(Drafts.JACKET);
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+
+		assertThat(start(id, "vinted")).hasStatus(HttpStatus.ACCEPTED);
+
+		await().untilAsserted(() -> assertThat(status(id, "vinted")).bodyJson().extractingPath("$.status")
+				.isEqualTo("FILLED"));
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isNull();
+		ArgumentCaptor<ListingForm> form = ArgumentCaptor.captor();
+		verify(filler).fill(form.capture());
+		assertThat(form.getValue().address()).hasToString("https://www.vinted.pl/items/new");
+	}
+
+	@Test
 	void fillsInOneFormAtATime() {
 		UUID id = approvedItem(Drafts.JACKET);
 		UUID other = approvedItem(Drafts.JACKET);
@@ -137,15 +152,11 @@ class FormFillingIntegrationTest {
 
 	@Test
 	void refusesWhatCannotBeFilledIn() {
-		UUID approved = approvedItem(Drafts.JACKET);
 		UUID unreviewed = readyItem(Drafts.JACKET);
 		UUID tooShort = approvedItem(new Draft("Kurtka", Drafts.JACKET.description(), Drafts.JACKET.condition(),
 				Drafts.JACKET.packageSize(), Drafts.JACKET.attributes(), Drafts.JACKET.categories(),
 				Drafts.JACKET.searchPhrases()));
 
-		assertThat(status(approved, "vinted")).bodyJson().extractingPath("$.supported").isEqualTo(false);
-		assertThat(start(approved, "vinted")).hasStatus(HttpStatus.CONFLICT)
-				.bodyJson().extractingPath("$.reason").isEqualTo("FORMS_UNSUPPORTED");
 		assertThat(start(unreviewed, "olx")).hasStatus(HttpStatus.CONFLICT);
 		assertThat(start(UUID.randomUUID(), "olx")).hasStatus(HttpStatus.NOT_FOUND);
 		assertThat(start(tooShort, "olx")).hasStatus(HttpStatus.CONFLICT)

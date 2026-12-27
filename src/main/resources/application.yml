@@ -53,12 +53,14 @@ clutter:
     enabled: ${CLUTTER_FORMS_ENABLED:true}
     addresses:
       olx: https://www.olx.pl/adding/
+      vinted: https://www.vinted.pl/items/new
 
   # Listings can be marked when they are about to expire. That takes the number of days before the end, and
   # validity-days of the marketplaces below. Without them nothing is marked.
   expiry-warning-days: ${CLUTTER_EXPIRY_WARNING_DAYS:}
 
-  # Values of OLX were read from its form in December 2026. Those of Vinted are placeholders, NOT verified yet.
+  # Values of OLX were read from its form in December 2026. The form of Vinted does not tell its limits, so those are
+  # careful guesses. Of its conditions only new-without-tags and very-good are confirmed.
   marketplaces:
     olx:
       validity-days: ${CLUTTER_OLX_VALIDITY_DAYS:}
@@ -89,6 +91,7 @@ clutter:
         satisfactory: Zadowalający
         damaged: Uszkodzony
       package-sizes:
-        small: Mała
-        medium: Średnia
-        large: Duża
+        # "Mały" of Vinted is only a big envelope. "Średni" is a shoebox, which is what small means here.
+        small: Średni
+        medium: Duży
+        large: Duży

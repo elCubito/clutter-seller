@@ -35,7 +35,7 @@ class FormFillingService {
 
 	private static final Logger log = LoggerFactory.getLogger(FormFillingService.class);
 
-	/** Enough for a listing, and all photos of a form fit into the 10 MB that the browser takes at once. */
+	/** Enough for a listing, and eight photos fit into the 10 MB that the browser takes at once. */
 	private static final int PHOTO_MAX_DIMENSION = 1600;
 
 	private final FormFiller filler;
