@@ -1,6 +1,9 @@
 spring:
   application:
     name: clutter-seller
+  config:
+    # Lets a local start read the same .env file as Docker Compose. Real environment variables win.
+    import: optional:file:.env[.properties]
   jpa:
     # Schema is owned by Flyway; Hibernate only checks that entities match it.
     hibernate:
@@ -23,5 +26,8 @@ server:
     max-swallow-size: 200MB
 
 clutter:
+  security:
+    username: ${CLUTTER_USERNAME:clutter}
+    password: ${CLUTTER_PASSWORD:}
   photos:
     storage-dir: ./data/photos

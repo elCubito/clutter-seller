@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import javax.imageio.ImageIO;
 
+import com.clutterseller.ApiClientConfiguration;
 import com.clutterseller.TestcontainersConfiguration;
 import com.clutterseller.photo.PhotoProperties;
 import com.clutterseller.photo.TestImages;
@@ -37,7 +38,7 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({ TestcontainersConfiguration.class, ApiClientConfiguration.class })
 class ItemApiIntegrationTest {
 
 	@Autowired
