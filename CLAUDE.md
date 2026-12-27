@@ -11,15 +11,14 @@ Prywatna aplikacja (jeden użytkownik, bez kont) do szybkiego wystawiania używa
    - w rozszerzeniu wybieram przedmiot i klikam "Przenieś dane",
    - rozszerzenie wypełnia pola i dodaje zdjęcia,
    - sprawdzam i **sam** klikam "Opublikuj".
+6. W "Moich ogłoszeniach" śledzę, co jest wystawione, sprzedane i co trzeba jeszcze zamknąć.
 
-Projekt ma też dwa inne cele:
-- **Zrozumienie**: właściciel ma umieć omówić architekturę i kluczowe decyzje na rozmowie rekrutacyjnej.
-- **Portfolio**: kod ma być czysty, przetestowany i dobrze udokumentowany. To pierwszy publiczny projekt właściciela.
+Liczy się wyłącznie działająca aplikacja. Testy mają pilnować, że wszystko działa.
 
 ## Granice rozszerzenia (WAŻNE, nie łamać)
 - Działa **wyłącznie** po kliknięciu użytkownika, na aktywnej karcie. Bez działań w tle, bez automatycznego otwierania stron.
 - **Nigdy nie wysyła formularza** i nie klika "Opublikuj"/"Dodaj". Ostatni krok zawsze robi człowiek.
-- Bez scrapingu, bez czytania cudzych ogłoszeń i wiadomości, bez wywołań wewnętrznych API OLX/Vinted. Tylko wypełnianie pól formularza na otwartej stronie.
+- Bez scrapingu, bez czytania cudzych ogłoszeń i wiadomości, bez wywołań wewnętrznych API OLX/Vinted. Tylko wypełnianie pól formularza na otwartej stronie. Statusów ogłoszeń nie sprawdzamy na stronach serwisów, wszystkie zmiany są ręczne.
 - Treść wstawiana **wyłącznie** przez `value` / `textContent`, nigdy przez `innerHTML` (treść od AI może pochodzić pośrednio z obcych stron).
 - Minimalne uprawnienia (`activeTab`, `scripting`, `storage` i dostęp tylko do adresu backendu). Właściciel świadomie akceptuje ryzyko po stronie regulaminów serwisów.
 
@@ -27,10 +26,19 @@ Projekt ma też dwa inne cele:
 - Claude implementuje całość samodzielnie, etapami z `docs/PLAN.md`. Nie wybiega do kolejnego etapu.
 - Każdy etap na gałęzi `stage-N`, małe tematyczne commity. Koniec etapu: zielony `./mvnw verify`, push i Pull Request do `main` z opisem zmian i decyzji. Merguje właściciel po zielonym CI.
 - Na początku etapu pokaż krótki plan. Czekaj na akceptację tylko, jeśli plan odbiega od `PLAN.md` albo wymaga decyzji z istotnymi kompromisami lub nieodwracalnej. Drobne decyzje podejmuj sam i opisz je w PR.
-- Na koniec etapu: podsumowanie (co powstało, decyzje) i sekcja "Co warto umieć wyjaśnić" (3–5 punktów).
+- Na koniec etapu: krótkie podsumowanie (co powstało, decyzje).
 - Kroki wymagające właściciela (fixture'y HTML formularzy, testy na prawdziwych OLX/Vinted, wdrożenie na NAS, sekrety) zgłaszaj jako listę zadań dla właściciela i kontynuuj, co się da.
 - Nie dodawaj zależności bez uzasadnienia.
 - Przy integracjach (Claude Code headless, Chrome Extensions API) najpierw sprawdź **aktualną** dokumentację. Nie zgaduj flag ani API z pamięci. Wartości zależne od serwisów (limity długości, etykiety stanów, gabaryty) odczytuj z fixture'ów, nie zgaduj.
+
+## Narzędzia
+- Przed użyciem API bibliotek (Spring Boot 4, Angular, Chrome MV3, Playwright) sprawdź aktualną dokumentację przez **context7**; gdy jest niedostępny, w oficjalnej dokumentacji online.
+- Przed pisaniem kodu Angulara wywołaj `get_best_practices` z serwera MCP **angular-cli** i stosuj skill `angular-developer`, jeśli jest dostępny.
+- Nowe funkcje prowadź workflow **feature-dev**. Na jego punktach kontrolnych czekaj na właściciela tylko w przypadkach z "Trybu pracy".
+- Przed otwarciem PR uruchom przegląd **pr-review-toolkit** i popraw istotne uwagi. Uwagi **security-guidance** są blokujące.
+- Testy E2E: `@playwright/test` w repo, dla Angulara i dla rozszerzenia (Chromium z załadowanym rozpakowanym rozszerzeniem, strony z fixture'ów).
+- Narzędzi przeglądarkowych (Playwright, Chrome) **nigdy** nie używaj na prawdziwych OLX/Vinted.
+- Inspekcje IntelliJ przez MCP **idea**, jeśli jest dostępny.
 
 ## Układ repozytorium
 - Backend Spring Boot **w korzeniu repo** (`pom.xml`, `mvnw`, `src/`), obok niego `frontend/` (Angular) i `extension/` (Chrome).
@@ -43,7 +51,7 @@ Projekt ma też dwa inne cele:
 - PostgreSQL + Flyway; zdjęcia na dysku w wolumenie, w bazie tylko metadane
 - Frontend: Angular (najnowszy stabilny, Angular CLI), standalone components, signals, nowy control flow (`@if`, `@for`), typowane formularze reaktywne, `HttpClient`; build trafia do zasobów statycznych Spring Boota. Bez NgModules i bez zbędnych bibliotek UI.
 - Rozszerzenie: Chrome Manifest V3, TypeScript strict, prosty bundler (np. Vite/esbuild), **bez frameworka** w popupie. Instalowane jako "rozpakowane", bez publikacji w Chrome Web Store.
-- Testy: JUnit 5, AssertJ, Spring Boot Test, Testcontainers (Postgres), MockMvc, fake procesu CLI w testach adaptera AI; frontend: `ng test`; rozszerzenie: testy jednostkowe (np. Vitest + jsdom) na zanonimizowanych fixture'ach HTML formularzy
+- Testy: JUnit 5, AssertJ, Spring Boot Test, Testcontainers (Postgres), MockMvc, fake procesu CLI w testach adaptera AI; frontend: `ng test`; rozszerzenie: testy jednostkowe (np. Vitest + jsdom) na zanonimizowanych fixture'ach HTML formularzy; E2E: Playwright
 - Docker multi-stage (obraz linux/amd64), docker compose (app + postgres), cel: Synology DS220+ (Container Manager)
 - CI: GitHub Actions (backend+frontend, rozszerzenie; obraz do prywatnego GHCR)
 
@@ -51,7 +59,7 @@ Projekt ma też dwa inne cele:
 Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty i adaptery tam, gdzie jest zewnętrzny system.
 
 ### `item`
-- Statusy przedmiotu: `NEW → PROCESSING → READY_FOR_REVIEW → APPROVED → LISTED` oraz `GENERATION_FAILED` z polem `failureReason` (`INVALID_OUTPUT`, `TIMEOUT`, `RATE_LIMITED`).
+- Statusy przedmiotu: `NEW → PROCESSING → READY_FOR_REVIEW → APPROVED → LISTED → SOLD | ARCHIVED` oraz `GENERATION_FAILED` z polem `failureReason` (`INVALID_OUTPUT`, `TIMEOUT`, `RATE_LIMITED`).
 - Dozwolone przejścia (jedno miejsce w kodzie, w pełni przetestowane):
 
 | Z | Do | Kiedy |
@@ -63,9 +71,28 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | READY_FOR_REVIEW | PROCESSING | "Wygeneruj ponownie" |
 | READY_FOR_REVIEW | APPROVED | zatwierdzenie z min. jednym wybranym serwisem |
 | APPROVED | READY_FOR_REVIEW | edycja po zatwierdzeniu |
-| APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy mają wystawione ogłoszenie |
+| APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy wystawione, ≥1 `ACTIVE` |
+| APPROVED | SOLD | **wyliczane**: sprzedane w jednym serwisie, zanim wystawiono w drugim |
+| LISTED | SOLD | **wyliczane**: któreś ogłoszenie zamknięte jako `SOLD` |
+| LISTED | ARCHIVED | **wyliczane**: wszystkie ogłoszenia zamknięte, żadne jako `SOLD` |
+| ARCHIVED | LISTED | **wyliczane**: "Wznów" ogłoszenie |
+| SOLD | LISTED | **wyliczane**: "Cofnij sprzedaż", wszystkie wybrane serwisy wystawione |
+| SOLD | APPROVED | **wyliczane**: "Cofnij sprzedaż", w drugim serwisie jeszcze nie wystawiono |
 
-- Encja `Listing` (item, marketplace `OLX|VINTED`, selected, listedAt, url). `LISTED` nie jest ustawiany ręcznie, tylko wynika ze stanu `Listing`-ów.
+- `LISTED`, `SOLD` i `ARCHIVED` nie są ustawiane ręcznie, tylko wynikają ze stanu `Listing`-ów. Najwyżej jedno ogłoszenie przedmiotu może być zamknięte jako `SOLD`.
+- Encja `Listing` (item, marketplace `OLX|VINTED`, status, url, listedAt, closedAt, closeReason, soldPrice) istnieje tylko dla wybranego serwisu:
+
+| Z | Do | Kiedy |
+|---|---|---|
+| (brak) | PENDING | serwis wybrany przy zatwierdzeniu |
+| PENDING | ACTIVE | "oznacz jako wystawione": `url` i `listedAt` |
+| ACTIVE | CLOSED | `closedAt` i `closeReason`: `SOLD` (opcjonalnie `soldPrice`), `EXPIRED` lub `WITHDRAWN` |
+| CLOSED | ACTIVE | "Wznów" z nowym linkiem i datą; tylko po `EXPIRED`/`WITHDRAWN` i gdy przedmiot nie jest `SOLD` |
+| CLOSED | ACTIVE | "Cofnij sprzedaż" (pomyłka); tylko po `SOLD`, link i `listedAt` bez zmian, dane zamknięcia wyczyszczone |
+
+- Ponowne zatwierdzenie po edycji może usunąć tylko ogłoszenia `PENDING`; wystawione i zamknięte zostają.
+- URL ogłoszenia: tylko `https`, domena serwisu (`olx.pl` / `vinted.pl` lub jej subdomena), unikalny w bazie.
+- "Do zamknięcia" jest wyliczane: ogłoszenia `ACTIVE` przedmiotu, który jest `SOLD`.
 
 ### `photo`
 - Upload, `position` (kolejność; 0 = zdjęcie główne), miniatury, **usuwanie EXIF (w tym GPS) przed jakimkolwiek wysłaniem dalej**.
@@ -84,11 +111,11 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 - AI zwraca listę znalezionych ofert; statystyki (liczba, min, max, średnia, mediana, kwartyle) liczy **Java**. Sugerowana cena to osobne pole.
 
 ### `export`
-- REST dla rozszerzenia: lista przedmiotów `APPROVED` z niewystawionymi wybranymi serwisami, **payload per serwis** (`target=olx|vinted`):
+- REST dla rozszerzenia: lista przedmiotów `APPROVED` z ogłoszeniami `PENDING`, **payload per serwis** (`target=olx|vinted`):
   - mapowanie enumów domenowych na etykiety danego serwisu (stan, gabaryt),
   - awaryjne przycięcie tytułu/opisu na granicy słowa do limitów z konfiguracji,
   - zdjęcia jako przeskalowane wersje bez EXIF (dłuższy bok ~1600 px), w kolejności `position`.
-- Endpoint "oznacz jako wystawione + link" aktualizuje `Listing`.
+- Endpoint "oznacz jako wystawione + link": `Listing` `PENDING` → `ACTIVE`.
 
 ### `settings` (warunkowo)
 - Stałe dane (lokalizacja, kontakt, domyślne wysyłki) **tylko jeśli** fixture'y pokażą, że formularze ich wymagają; zwykle serwisy biorą je z konta.
@@ -99,7 +126,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 - Przetwarzanie AI asynchroniczne; UI pokazuje status.
 
 ## Architektura rozszerzenia
-- `popup`: ustawienia (adres backendu, hasło w `chrome.storage.local`), lista przedmiotów, wybór serwisu, "Przenieś dane", raport pól.
+- `popup`: ustawienia (adres backendu, hasło w `chrome.storage.local`), lista przedmiotów, wybór serwisu, "Przenieś dane", raport pól, "oznacz jako wystawione" z proponowanym URL-em aktywnej karty.
 - Dostęp do backendu: adres konfigurowalny. Preferowane `optional_host_permissions` + prośba o uprawnienie przy zapisie ustawień (bez zaszywania IP w manifeście). Do potwierdzenia w spike'u etapu 6.
 - Pobieranie danych i zdjęć **w kontekście rozszerzenia** (popup/service worker), nie w content scripcie: strony OLX/Vinted są na HTTPS, backend w LAN po HTTP (mixed content, Private Network Access). Strony rozszerzenia z uprawnieniem do hosta nie podlegają CORS, więc **backend nie konfiguruje CORS**, o ile spike tego nie podważy.
 - Wstrzykiwanie skryptu przez `chrome.scripting.executeScript` dopiero po kliknięciu; dane przekazywane jako argumenty (zdjęcia jako base64).
