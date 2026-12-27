@@ -1,0 +1,89 @@
+# The app on the NAS. See docs/DEPLOY-SYNOLOGY.md. Settings come from the .env file next to this one.
+name: clutter-seller
+
+services:
+  # Folders created by DSM belong to its own users, while the containers run as others.
+  permissions:
+    image: postgres:18-alpine
+    entrypoint: ["sh", "-c", "chown 10001:10001 /photos && chown postgres:postgres /backups"]
+    user: root
+    network_mode: none
+    volumes:
+      - ./data/photos:/photos
+      - ./data/backups:/backups
+
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment: &database
+      POSTGRES_DB: clutterseller
+      POSTGRES_USER: clutterseller
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    # No ports: only the other containers can reach the database.
+    volumes:
+      # Postgres 18+ images keep data in a versioned subdirectory of /var/lib/postgresql.
+      - ./data/postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+    mem_limit: 512m
+
+  app:
+    image: ${CLUTTER_IMAGE:-ghcr.io/elcubito/clutter-seller:latest}
+    restart: unless-stopped
+    # Cleans up after the processes started by Claude Code.
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+      permissions:
+        condition: service_completed_successfully
+    ports:
+      # Only the address in the home network. Docker bypasses the firewall of DSM, so never leave the address out.
+      - "${LAN_ADDRESS:?Set LAN_ADDRESS in .env}:8088:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/clutterseller
+      SPRING_DATASOURCE_USERNAME: clutterseller
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      CLUTTER_USERNAME: ${CLUTTER_USERNAME:-clutter}
+      CLUTTER_PASSWORD: ${CLUTTER_PASSWORD:?Set CLUTTER_PASSWORD in .env}
+      CLAUDE_CODE_OAUTH_TOKEN: ${CLAUDE_CODE_OAUTH_TOKEN:?Set CLAUDE_CODE_OAUTH_TOKEN in .env}
+      CLUTTER_AI_MODEL: ${CLUTTER_AI_MODEL:-sonnet}
+      CLUTTER_OLX_VALIDITY_DAYS: ${CLUTTER_OLX_VALIDITY_DAYS:-}
+      CLUTTER_VINTED_VALIDITY_DAYS: ${CLUTTER_VINTED_VALIDITY_DAYS:-}
+      CLUTTER_EXPIRY_WARNING_DAYS: ${CLUTTER_EXPIRY_WARNING_DAYS:-}
+    volumes:
+      - ./data/photos:/data/photos
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # 768 MB of Java heap, the rest of Java, and Claude Code.
+    mem_limit: 2g
+
+  # Files of a running database cannot be copied safely, so it is dumped once a day. Seven files, one per weekday.
+  backup:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    init: true
+    user: postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+      permissions:
+        condition: service_completed_successfully
+    environment:
+      <<: *database
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        while true; do
+          file=/backups/clutterseller-$$(date +%u).dump
+          pg_dump -h postgres -U "$$POSTGRES_USER" -Fc -f "$$file.tmp" "$$POSTGRES_DB" && mv "$$file.tmp" "$$file" \
+            && echo "Saved $$file"
+          sleep 86400
+        done
+    volumes:
+      - ./data/backups:/backups
+    mem_limit: 256m
