@@ -38,6 +38,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
+import tools.jackson.databind.json.JsonMapper;
 
 @SpringBootTest(properties = "clutter.forms.enabled=true")
 @AutoConfigureMockMvc
@@ -104,6 +105,22 @@ class FormFillingIntegrationTest {
 	}
 
 	@Test
+	void warnsAboutFormFilledBeforeTheItemWasChanged() {
+		UUID id = approvedItem(Drafts.JACKET);
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		start(id, "olx");
+		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson().extractingPath("$.status")
+				.isEqualTo("FILLED"));
+
+		itemService.reopen(id);
+		assertThat(status(id, "olx")).hasStatus(HttpStatus.CONFLICT);
+		edit(id, Drafts.JACKET, 70);
+		itemService.approve(id, Set.of(Marketplace.OLX));
+
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("OUTDATED");
+	}
+
+	@Test
 	void canBeTriedAgainAfterFailure() {
 		UUID id = approvedItem(Drafts.JACKET);
 		given(filler.fill(any())).willThrow(new AiException(FailureReason.RATE_LIMITED, "limit"))
@@ -145,12 +162,16 @@ class FormFillingIntegrationTest {
 
 	private UUID approvedItem(Draft draft) {
 		UUID id = readyItem(draft);
-		mvc.put().uri("/api/items/{id}/draft", id).contentType("application/json")
-				.content("{\"version\":" + itemService.get(id).version() + ",\"draft\":"
-						+ tools.jackson.databind.json.JsonMapper.shared().writeValueAsString(draft) + ",\"price\":80}")
-				.exchange();
+		edit(id, draft, 80);
 		itemService.approve(id, Set.of(Marketplace.OLX, Marketplace.VINTED));
 		return id;
+	}
+
+	private void edit(UUID id, Draft draft, int price) {
+		assertThat(mvc.put().uri("/api/items/{id}/draft", id).contentType("application/json")
+				.content("{\"version\":" + itemService.get(id).version() + ",\"draft\":"
+						+ JsonMapper.shared().writeValueAsString(draft) + ",\"price\":" + price + "}")
+				.exchange()).hasStatusOk();
 	}
 
 	private MvcTestResult start(UUID id, String marketplace) {

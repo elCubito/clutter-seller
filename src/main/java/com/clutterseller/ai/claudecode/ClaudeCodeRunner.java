@@ -49,7 +49,10 @@ class ClaudeCodeRunner {
 
 	private static final int HTTP_TOO_MANY_REQUESTS = 429;
 
-	/** No tool that runs scripts in a page or reads its network traffic. */
+	/**
+	 * No tool that runs scripts in a page or reads its network traffic. Claude Code checks the steps inside a
+	 * browser_batch against this list too (tried with 2.1.358: a batch with javascript_tool is refused).
+	 */
 	private static final Set<String> BROWSER_TOOLS = Stream
 			.of("tabs_context_mcp", "tabs_create_mcp", "navigate", "computer", "read_page", "find", "form_input",
 					"file_upload", "browser_batch")

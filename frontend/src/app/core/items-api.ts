@@ -126,7 +126,7 @@ export interface PriceDetails {
 export interface FormFilling {
   supported: boolean;
   /** Null when it has not been tried yet. */
-  status: 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | null;
+  status: 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | 'OUTDATED' | null;
   failureReason: FailureReason | null;
   toCheck: string[];
 }

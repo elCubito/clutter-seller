@@ -14,7 +14,10 @@ import com.clutterseller.item.FailureReason;
 record FormFilling(boolean supported, Status status, FailureReason failureReason, List<String> toCheck) {
 
 	enum Status {
-		RUNNING, FILLED, LOGIN_REQUIRED, FAILED
+		RUNNING, FILLED, LOGIN_REQUIRED, FAILED,
+
+		/** The form was filled in, but the item has been changed since then. */
+		OUTDATED
 	}
 
 	static FormFilling none(boolean supported) {

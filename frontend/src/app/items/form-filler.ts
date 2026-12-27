@@ -34,6 +34,12 @@ import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
               }
             </div>
           }
+          @case ('OUTDATED') {
+            <p class="notice error" role="alert">
+              Dane przedmiotu zmieniły się po wypełnieniu formularza. Zamknij jego kartę w Chrome i
+              wypełnij go jeszcze raz.
+            </p>
+          }
           @case ('LOGIN_REQUIRED') {
             <p class="notice error" role="alert">
               {{ name() }} prosi o zalogowanie lub potwierdzenie, że jesteś człowiekiem. Zrób to w

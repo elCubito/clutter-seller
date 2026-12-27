@@ -49,6 +49,13 @@ describe('FormFiller', () => {
     expect(element.querySelector('[role=alert]')!.textContent).toContain('wtyczka Claude');
   });
 
+  it('warns about a form with old data', async () => {
+    const { element } = await render({ status: 'OUTDATED' });
+
+    expect(element.querySelector('[role=alert]')!.textContent).toContain('Zamknij jego kartę');
+    expect(element.querySelector('button')!.textContent).toContain('Wypełnij jeszcze raz');
+  });
+
   it('explains a refusal', async () => {
     const { http, fixture, element } = await render({});
     element.querySelector('button')!.click();

@@ -50,7 +50,7 @@ class FormFillingService {
 
 	private final FormProperties properties;
 
-	private final Map<Key, FormFilling> fillings = new ConcurrentHashMap<>();
+	private final Map<Key, Run> runs = new ConcurrentHashMap<>();
 
 	private final ExecutorService executor = Executors.newSingleThreadExecutor(
 			Thread.ofPlatform().name("form-filling").factory());
@@ -65,9 +65,18 @@ class FormFillingService {
 		this.properties = properties;
 	}
 
+	/**
+	 * @throws com.clutterseller.export.NotPendingException when the item does not wait to be listed there
+	 */
 	FormFilling find(UUID itemId, Marketplace marketplace) {
-		return fillings.getOrDefault(new Key(itemId, marketplace),
-				FormFilling.none(properties.supports(marketplace)));
+		ExportPayload current = exportService.payload(itemId, marketplace);
+		Run run = runs.get(new Key(itemId, marketplace));
+		if (run == null) {
+			return FormFilling.none(properties.supports(marketplace));
+		}
+		boolean filled = run.filling().status() == FormFilling.Status.FILLED;
+		return filled && !run.payload().equals(current) ? FormFilling.of(FormFilling.Status.OUTDATED, List.of())
+				: run.filling();
 	}
 
 	/** Starts filling in and returns at once. */
@@ -75,19 +84,19 @@ class FormFillingService {
 		if (!properties.supports(marketplace)) {
 			throw new FormFillingException(Reason.FORMS_UNSUPPORTED, "Cannot fill in the form of " + marketplace);
 		}
-		if (fillings.values().stream().anyMatch(filling -> filling.status() == FormFilling.Status.RUNNING)) {
+		if (runs.values().stream().anyMatch(run -> run.filling().status() == FormFilling.Status.RUNNING)) {
 			throw new FormFillingException(Reason.FORMS_BUSY, "Another form is being filled in");
 		}
 		ExportPayload payload = exportService.payload(itemId, marketplace);
 		requireAcceptedLength(payload);
 		ListingForm form = toForm(payload);
 		Key key = new Key(itemId, marketplace);
-		fillings.put(key, FormFilling.of(FormFilling.Status.RUNNING, List.of()));
+		runs.put(key, new Run(payload, FormFilling.of(FormFilling.Status.RUNNING, List.of())));
 		try {
-			executor.execute(() -> fillings.put(key, fill(itemId, form)));
+			executor.execute(() -> runs.put(key, new Run(payload, fill(itemId, form))));
 		}
 		catch (RejectedExecutionException e) {
-			fillings.remove(key);
+			runs.remove(key);
 			throw e;
 		}
 	}
@@ -138,6 +147,10 @@ class FormFillingService {
 	@PreDestroy
 	void stop() {
 		executor.shutdownNow();
+	}
+
+	/** @param payload what the form was filled in with */
+	private record Run(ExportPayload payload, FormFilling filling) {
 	}
 
 	private record Key(UUID itemId, Marketplace marketplace) {

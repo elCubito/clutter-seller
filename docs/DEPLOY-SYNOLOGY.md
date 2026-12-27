@@ -92,7 +92,8 @@ You can now turn SSH off. The project is also visible in **Container Manager →
 
 - On the PC and on the phone in the home Wi-Fi: open `http://192.168.1.50:8088` and log in.
 - Add an item with a real photo and wait for the description.
-- In the browser extension, open **Ustawienia** and enter the same address, user and password.
+- Filling in the forms with one click does not work from the NAS, because Chrome is on another computer. For that, run the
+  app on the PC as described in the README.
 - From outside: turn off Wi-Fi on the phone and open the address again. It must **not** work.
 
 On the phone, "Add to Home screen" in the browser menu gives the app an icon.

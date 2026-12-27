@@ -24,7 +24,7 @@ export const FORM_FAILURES: Record<FailureReason, string> = {
   TIMEOUT: 'Wypełnianie trwało za długo. Sprawdź kartę w Chrome albo spróbuj ponownie.',
   RATE_LIMITED: 'Wyczerpany limit subskrypcji Claude. Spróbuj ponownie za jakiś czas.',
   UNAVAILABLE:
-    'Nie można połączyć się z Chrome. Sprawdź, czy przeglądarka jest otwarta, a wtyczka Claude włączona i zalogowana.',
+    'Nie udało się uruchomić Claude. Sprawdź, czy Chrome jest otwarty z włączoną wtyczką Claude, a Claude Code zalogowany (polecenie claude, potem /login; sam token nie wystarcza).',
 };
 
 export const AI_FAILURES: Record<FailureReason, string> = {
