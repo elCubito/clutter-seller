@@ -12,11 +12,13 @@ import {
   refreshDelay,
 } from '../core/items-api';
 import { AI_FAILURES } from '../core/labels';
+import { ListingsApi } from '../core/listings-api';
 import { DraftForm, Review } from './draft-form';
 import { DraftView } from './draft-view';
 import { ListingsPanel } from './listings-panel';
 import { PhotoStrip } from './photo-strip';
 import { PriceCard } from './price-card';
+import { Sale, SaleForm } from './sale-form';
 import { StatusBadge } from './status-badge';
 
 @Component({
@@ -30,6 +32,7 @@ import { StatusBadge } from './status-badge';
     PhotoStrip,
     PriceCard,
     RouterLink,
+    SaleForm,
     StatusBadge,
   ],
   host: { '(window:beforeunload)': 'warnBeforeUnload($event)' },
@@ -87,6 +90,14 @@ import { StatusBadge } from './status-badge';
               (published)="publish($event.marketplace, $event.url)"
             />
           }
+          @if (canBeSold(current)) {
+            <app-sale-form
+              [listings]="current.listings"
+              [price]="current.price"
+              [busy]="locked()"
+              (sold)="sell($event)"
+            />
+          }
           @if (current.price !== null) {
             <p class="price">
               Cena: {{ current.price | currency: 'PLN' : 'symbol-narrow' : '1.0-2' }}
@@ -131,6 +142,7 @@ import { StatusBadge } from './status-badge';
 })
 export class ItemPage {
   private readonly api = inject(ItemsApi);
+  private readonly listingsApi = inject(ListingsApi);
   private readonly router = inject(Router);
 
   /** From the route. */
@@ -198,6 +210,17 @@ export class ItemPage {
 
   protected publish(marketplace: Marketplace, url: string): void {
     this.run(this.api.publish(this.id(), marketplace, url), () => this.item.reload());
+  }
+
+  protected canBeSold({ status, listings }: ItemDetails): boolean {
+    return status !== 'SOLD' && listings.some((listing) => listing.status === 'ACTIVE');
+  }
+
+  protected sell({ marketplace, price }: Sale): void {
+    this.run(
+      this.listingsApi.record({ itemId: this.id(), marketplace }, { type: 'sale', price }),
+      () => this.item.reload(),
+    );
   }
 
   protected generate(): void {

@@ -73,7 +73,8 @@ Install it in Chrome:
   1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish yourself. The app lists what
   needs your attention.
 - **After publishing:** paste the link in the item and click **Oznacz jako wystawione**.
-- **After a sale:** click **Sprzedane** in "Moje ogłoszenia". If the item is also listed on the other service, it moves to
+- **After a sale:** open the item, choose where it was sold, enter the final price and click **Zapisz sprzedaż** (or use
+  **Sprzedane** in "Moje ogłoszenia"). If the item is also listed on the other service, it moves to
   "Do zamknięcia", as a reminder to end that listing.
 
 Claude opens the form only after your click and is told never to publish, pay or change your contact details. It sees the

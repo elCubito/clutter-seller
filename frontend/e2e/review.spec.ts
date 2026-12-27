@@ -53,6 +53,15 @@ test('reviews a draft, approves it and records where it was listed', async ({ pa
 
   await expect(page.getByRole('link', { name: 'Otwórz na OLX' })).toHaveAttribute('href', link);
   await expect(page.locator('app-status-badge')).toHaveText('Wystawione');
+  await expectAccessible(page);
+
+  await expect(page.getByLabel('Gdzie')).toHaveValue('OLX');
+  await page.getByLabel('Ostateczna kwota').fill('60');
+  await page.getByRole('button', { name: 'Zapisz sprzedaż' }).click();
+  await expect(page.locator('app-listings-panel')).toContainText(/Sprzedane .* za 60/);
+  await expect(page.locator('app-status-badge')).toHaveText('Sprzedane');
+  await expect(page.getByRole('button', { name: 'Zapisz sprzedaż' })).toHaveCount(0);
+  await expectAccessible(page);
 });
 
 test('asks before leaving unsaved changes', async ({ page }) => {
