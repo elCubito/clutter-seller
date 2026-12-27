@@ -13,6 +13,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Stream;
 
+import com.clutterseller.item.ItemDetails.ListingDetails;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -212,6 +213,43 @@ class ItemListingsTest {
 		assertThat(item.getListings()).extracting(Listing::getMarketplace).containsExactly(OLX);
 		assertThat(olx(item).getUrl()).isEqualTo(OLX_URL);
 		assertThat(item.getStatus()).isEqualTo(ItemStatus.LISTED);
+	}
+
+	@Test
+	void approvingAgainKeepsClosedListingOfDeselectedMarketplace() {
+		Item item = approved(OLX, VINTED);
+		item.recordListing(OLX, OLX_URL, T1);
+		item.closeListing(OLX, CloseReason.EXPIRED, T1);
+		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+
+		item.approve(Set.of(VINTED), T2);
+
+		assertThat(olx(item).getCloseReason()).isEqualTo(CloseReason.EXPIRED);
+		assertThat(olx(item).getUrl()).isEqualTo(OLX_URL);
+		assertThat(item.getStatus()).isEqualTo(ItemStatus.APPROVED);
+	}
+
+	@Test
+	void approvingAgainWithoutMarketplaceRequiresPublishedListing() {
+		Item item = approved(OLX);
+		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+
+		assertThatThrownBy(() -> item.approve(Set.of(), T2)).isInstanceOf(IllegalArgumentException.class);
+		assertThat(item.getStatus()).isEqualTo(ItemStatus.READY_FOR_REVIEW);
+		assertThat(olx(item).getStatus()).isEqualTo(ListingStatus.PENDING);
+	}
+
+	@Test
+	void detailsShowListingsInMarketplaceOrder() {
+		Item item = approved(VINTED);
+		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T0);
+		item.approve(Set.of(OLX, VINTED), T0); // adds OLX after Vinted
+		item.recordListing(OLX, OLX_URL, T1);
+		item.recordSale(OLX, BigDecimal.TEN, T2);
+
+		assertThat(ItemDetails.of(item, List.of()).listings()).containsExactly(
+				new ListingDetails(OLX, ListingStatus.CLOSED, OLX_URL, T1, T2, CloseReason.SOLD, BigDecimal.TEN),
+				new ListingDetails(VINTED, ListingStatus.PENDING, null, null, null, null, null));
 	}
 
 	@Test

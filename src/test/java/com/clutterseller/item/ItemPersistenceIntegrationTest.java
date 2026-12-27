@@ -83,6 +83,7 @@ class ItemPersistenceIntegrationTest {
 		});
 
 		assertThat(countListings(id)).isEqualTo(1);
+		assertListing(id, VINTED, ListingStatus.PENDING, null, null, null, null);
 	}
 
 	@Test
@@ -145,11 +146,14 @@ class ItemPersistenceIntegrationTest {
 	}
 
 	private UUID saveApproved(Set<Marketplace> marketplaces) {
-		Item item = new Item(null, NOW);
-		item.transitionTo(ItemStatus.PROCESSING, NOW);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, NOW);
-		item.approve(marketplaces, NOW);
-		return items.save(item).getId();
+		// Approved in a later transaction than created, as in real use: listings are added to a stored item.
+		UUID id = items.save(new Item(null, NOW)).getId();
+		change(id, item -> {
+			item.transitionTo(ItemStatus.PROCESSING, NOW);
+			item.transitionTo(ItemStatus.READY_FOR_REVIEW, NOW);
+			item.approve(marketplaces, NOW);
+		});
+		return id;
 	}
 
 	private void change(UUID id, Consumer<Item> change) {
