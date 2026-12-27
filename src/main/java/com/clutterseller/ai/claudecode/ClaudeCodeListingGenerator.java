@@ -57,6 +57,8 @@ class ClaudeCodeListingGenerator implements ListingGenerator {
 						.mapToObj(index -> "- " + fileName(index))
 						.collect(Collectors.joining("\n")),
 				"note", note == null ? "(none)" : note,
+				"titleMinLength", marketplaces.commonTitleMinLength(),
+				"descriptionMinLength", marketplaces.commonDescriptionMinLength(),
 				"titleMaxLength", marketplaces.commonTitleMaxLength(),
 				"descriptionMaxLength", marketplaces.commonDescriptionMaxLength()));
 		JsonNode output = runner.run(SYSTEM_PROMPT, filledPrompt, schema, Set.of("Read"),

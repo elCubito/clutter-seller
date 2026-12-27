@@ -43,29 +43,40 @@ clutter:
       model: ${CLUTTER_AI_MODEL:sonnet}
       timeout: 5m
       max-turns: 30
+      browser:
+        timeout: 10m
+        max-turns: 80
+
+  # Filling in the forms of the marketplaces with Claude in Chrome. Works only where the application runs on the
+  # computer with Chrome, not on a NAS.
+  forms:
+    enabled: ${CLUTTER_FORMS_ENABLED:true}
+    addresses:
+      olx: https://www.olx.pl/adding/
 
   # Listings can be marked when they are about to expire. That takes the number of days before the end, and
   # validity-days of the marketplaces below. Without them nothing is marked.
   expiry-warning-days: ${CLUTTER_EXPIRY_WARNING_DAYS:}
 
-  # Limits and labels are placeholders, NOT read from the real forms yet. Stages 7 and 8 replace them with the values
-  # found in the saved HTML of the forms.
+  # Values of OLX were read from its form in December 2026. Those of Vinted are placeholders, NOT verified yet.
   marketplaces:
     olx:
       validity-days: ${CLUTTER_OLX_VALIDITY_DAYS:}
-      title-max-length: 50
-      description-max-length: 2000
+      title-min-length: 16
+      title-max-length: 150
+      description-min-length: 40
+      description-max-length: 9000
       conditions:
-        new-with-tags: Nowy z metką
-        new-without-tags: Nowy bez metki
-        very-good: Bardzo dobry
-        good: Dobry
-        satisfactory: Zadowalający
-        damaged: Uszkodzony
+        new-with-tags: Nowe
+        new-without-tags: Nowe
+        very-good: Używane
+        good: Używane
+        satisfactory: Używane
+        damaged: Uszkodzone
       package-sizes:
-        small: Mała
-        medium: Średnia
-        large: Duża
+        small: S
+        medium: M
+        large: L
     vinted:
       validity-days: ${CLUTTER_VINTED_VALIDITY_DAYS:}
       title-max-length: 50

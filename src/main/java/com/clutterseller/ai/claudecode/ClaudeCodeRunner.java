@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -11,6 +12,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import com.clutterseller.ai.AiException;
 import com.clutterseller.item.FailureReason;
@@ -45,6 +49,13 @@ class ClaudeCodeRunner {
 
 	private static final int HTTP_TOO_MANY_REQUESTS = 429;
 
+	/** No tool that runs scripts in a page or reads its network traffic. */
+	private static final Set<String> BROWSER_TOOLS = Stream
+			.of("tabs_context_mcp", "tabs_create_mcp", "navigate", "computer", "read_page", "find", "form_input",
+					"file_upload", "browser_batch")
+			.map(tool -> "mcp__claude-in-chrome__" + tool)
+			.collect(Collectors.toUnmodifiableSet());
+
 	private final ClaudeCodeProperties properties;
 
 	private final JsonMapper jsonMapper;
@@ -73,12 +84,29 @@ class ClaudeCodeRunner {
 	 * @throws AiException when there is no such result
 	 */
 	JsonNode run(String systemPrompt, String prompt, String schema, Set<String> tools, Workspace workspace) {
+		return run(systemPrompt, directory -> prompt, schema, tools, workspace, false);
+	}
+
+	/**
+	 * Runs Claude Code with access to Chrome on this computer. That works only with the login of the system user, not
+	 * with a token.
+	 * @param prompt made for the working directory
+	 * @see #run(String, String, String, Set, Workspace)
+	 */
+	JsonNode runInBrowser(String systemPrompt, Function<Path, String> prompt, String schema, Workspace workspace) {
+		// Browser tools are loaded on demand, and reading a file is what allows uploading it.
+		return run(systemPrompt, prompt, schema, Set.of("Read", "ToolSearch"), workspace, true);
+	}
+
+	private JsonNode run(String systemPrompt, Function<Path, String> prompt, String schema, Set<String> tools,
+			Workspace workspace, boolean browser) {
 		Path root = null;
 		try {
 			root = Files.createTempDirectory("clutter-ai-");
 			Path workingDirectory = Files.createDirectory(root.resolve("work"));
 			workspace.fill(workingDirectory);
-			return execute(command(systemPrompt, schema, tools), prompt, root, workingDirectory);
+			return execute(command(systemPrompt, schema, tools, browser), prompt.apply(workingDirectory), root,
+					workingDirectory, browser);
 		}
 		catch (IOException e) {
 			throw new AiException(FailureReason.UNAVAILABLE, "Cannot run Claude Code: " + e.getMessage(), e);
@@ -88,19 +116,24 @@ class ClaudeCodeRunner {
 		}
 	}
 
-	private List<String> command(String systemPrompt, String schema, Set<String> tools) {
+	private List<String> command(String systemPrompt, String schema, Set<String> tools, boolean browser) {
 		String toolList = String.join(",", new TreeSet<>(tools));
+		Set<String> allowed = new TreeSet<>(tools);
+		if (browser) {
+			allowed.addAll(BROWSER_TOOLS);
+		}
 		List<String> command = new ArrayList<>(properties.command());
 		command.addAll(List.of("-p",
 				"--output-format", "json",
 				"--model", properties.model(),
-				"--max-turns", String.valueOf(properties.maxTurns()),
+				"--max-turns", String.valueOf(browser ? properties.browser().maxTurns() : properties.maxTurns()),
 				"--restricted",
 				"--strict-mcp-config",
 				"--disable-slash-commands",
 				"--no-session-persistence",
 				"--tools", toolList,
-				"--allowedTools", toolList,
+				browser ? "--chrome" : "--no-chrome",
+				"--allowedTools", String.join(",", allowed),
 				"--permission-mode", "dontAsk",
 				"--permission-prompts", "none",
 				"--system-prompt", systemPrompt,
@@ -118,8 +151,9 @@ class ClaudeCodeRunner {
 		return windows ? argument.replace("\"", "\\\"") : argument;
 	}
 
-	private JsonNode execute(List<String> command, String prompt, Path root, Path workingDirectory)
+	private JsonNode execute(List<String> command, String prompt, Path root, Path workingDirectory, boolean browser)
 			throws IOException {
+		Duration timeout = browser ? properties.browser().timeout() : properties.timeout();
 		// Files instead of pipes: nothing has to read them while the process runs, so it can never block on a full one.
 		Path input = Files.writeString(root.resolve("input"), prompt);
 		Path output = root.resolve("output");
@@ -129,12 +163,12 @@ class ClaudeCodeRunner {
 				.redirectInput(input.toFile())
 				.redirectOutput(output.toFile())
 				.redirectError(errors.toFile());
-		prepareEnvironment(builder.environment());
+		prepareEnvironment(builder.environment(), browser);
 
 		Process process = builder.start();
 		try {
-			if (!process.waitFor(properties.timeout().toMillis(), TimeUnit.MILLISECONDS)) {
-				throw new AiException(FailureReason.TIMEOUT, "No answer within " + properties.timeout());
+			if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+				throw new AiException(FailureReason.TIMEOUT, "No answer within " + timeout);
 			}
 		}
 		catch (InterruptedException e) {
@@ -147,9 +181,9 @@ class ClaudeCodeRunner {
 		return parse(process.exitValue(), read(output), read(errors));
 	}
 
-	private void prepareEnvironment(Map<String, String> environment) {
+	private void prepareEnvironment(Map<String, String> environment, boolean browser) {
 		environment.keySet().removeIf(name -> !PASSED_ENVIRONMENT.contains(name));
-		if (StringUtils.hasText(properties.oauthToken())) {
+		if (!browser && StringUtils.hasText(properties.oauthToken())) {
 			environment.put("CLAUDE_CODE_OAUTH_TOKEN", properties.oauthToken().strip());
 		}
 		environment.put("DISABLE_AUTOUPDATER", "1");

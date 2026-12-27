@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "toCheck"],
+  "properties": {
+    "status": { "type": "string", "enum": ["FILLED", "LOGIN_REQUIRED", "FAILED"] },
+    "toCheck": { "type": "array", "maxItems": 15, "items": { "type": "string", "maxLength": 300 } }
+  }
+}

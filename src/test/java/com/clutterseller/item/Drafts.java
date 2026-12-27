@@ -6,7 +6,7 @@ import java.util.Map;
 
 public final class Drafts {
 
-	public static final Draft JACKET = new Draft("Kurtka zimowa Zara M", "Ciepła kurtka.\nMała plamka na rękawie.",
+	public static final Draft JACKET = new Draft("Kurtka zimowa Zara M", "Ciepła kurtka na zimę.\nMała plamka na rękawie.",
 			ItemCondition.GOOD, PackageSize.MEDIUM, attributes(),
 			Map.of(Marketplace.OLX, new CategorySuggestion(List.of("Moda", "Ubrania damskie", "Kurtki"),
 					List.of(List.of("Moda", "Ubrania męskie", "Kurtki")))),

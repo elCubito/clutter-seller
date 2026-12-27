@@ -17,10 +17,10 @@ import com.clutterseller.photo.PhotoDetails;
 import org.springframework.stereotype.Service;
 
 /**
- * Prepares approved items for the browser extension.
+ * Prepares approved items for the forms of the marketplaces.
  */
 @Service
-class ExportService {
+public class ExportService {
 
 	private final ItemService itemService;
 
@@ -38,7 +38,11 @@ class ExportService {
 				.toList();
 	}
 
-	ExportPayload payload(UUID itemId, Marketplace marketplace) {
+	/**
+	 * Values for the form of a marketplace where the item still waits to be listed.
+	 * @throws NotPendingException when it does not wait there
+	 */
+	public ExportPayload payload(UUID itemId, Marketplace marketplace) {
 		ItemDetails item = itemService.get(itemId);
 		if (item.status() != ItemStatus.APPROVED || !pending(item).contains(marketplace)) {
 			throw new NotPendingException(itemId, marketplace);

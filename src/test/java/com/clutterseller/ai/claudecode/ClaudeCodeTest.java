@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +16,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import com.clutterseller.ai.AiException;
+import com.clutterseller.ai.FormFiller;
+import com.clutterseller.ai.ListingForm;
 import com.clutterseller.item.Draft;
 import com.clutterseller.item.Drafts;
 import com.clutterseller.item.FailureReason;
@@ -110,13 +114,46 @@ class ClaudeCodeTest {
 		List<String> options = strings(echo().run("system prompt", "x", schema, Set.of("WebSearch", "WebFetch"),
 				ClaudeCodeRunner.Workspace.EMPTY).path("options"));
 
-		assertThat(options).contains("-p", "--restricted", "--strict-mcp-config")
+		assertThat(options).contains("-p", "--restricted", "--strict-mcp-config", "--no-chrome")
 				.containsSequence("--tools", "WebFetch,WebSearch")
 				.containsSequence("--allowedTools", "WebFetch,WebSearch")
 				.containsSequence("--permission-mode", "dontAsk")
 				.containsSequence("--system-prompt", "system prompt")
 				.containsSequence("--json-schema", "{\"type\":\"object\",\"required\":[\"a b\"]}")
 				.noneMatch(option -> option.contains("dangerously"));
+	}
+
+	@Test
+	void operatesTheBrowserWithTheLoginOfTheUserAndWithoutDangerousTools() {
+		JsonNode call = echo().runInBrowser("s", directory -> directory.resolve("photo-1.jpg").toString(), "{}",
+				directory -> Files.write(directory.resolve("photo-1.jpg"), new byte[] { 1 }));
+
+		List<String> options = strings(call.path("options"));
+		assertThat(options).contains("--chrome", "--restricted", "--strict-mcp-config")
+				.containsSequence("--max-turns", "7")
+				.containsSequence("--tools", "Read,ToolSearch")
+				.containsSequence("--permission-mode", "dontAsk");
+		assertThat(options.get(options.indexOf("--allowedTools") + 1)).contains("mcp__claude-in-chrome__file_upload")
+				.doesNotContain("javascript", "network", "Bash", "Write");
+		assertThat(strings(call.path("environment"))).noneMatch(variable -> variable.startsWith("CLAUDE_CODE_OAUTH"));
+		assertThat(call.path("prompt").asString())
+				.isEqualTo(Path.of(call.path("directory").asString(), "photo-1.jpg").toString());
+	}
+
+	@Test
+	void reportsFilledFormAndPhotosThatDidNotFit() {
+		FormFiller.Result result = new ClaudeCodeFormFiller(
+				new ClaudeCodeRunner(properties(fake("form"), Duration.ofSeconds(30)), JSON), JSON).fill(form(9));
+
+		assertThat(result.outcome()).isEqualTo(FormFiller.Outcome.FILLED);
+		assertThat(result.toCheck()).containsExactly("Sprawdź kategorię.",
+				"Dodano tylko 8 z 9 zdjęć, bo więcej nie mieści się w formularzu.");
+	}
+
+	private static ListingForm form(int photos) {
+		return new ListingForm(Marketplace.OLX, URI.create("https://example.com/"), "Kurtka", "Ciepła.",
+				new BigDecimal("80"), "Używane", Map.of("Rozmiar", "M"), List.of(),
+				Collections.nCopies(photos, new byte[] { 1 }));
 	}
 
 	@Test
@@ -143,14 +180,14 @@ class ClaudeCodeTest {
 	@Test
 	void promptNamesPhotosNoteAndCommonLimits() {
 		String prompt = PromptTemplate.load("listing.md").fill(Map.of("photos", "- photo-1.jpg", "note",
-				"{{photos}} $1 \\", "titleMaxLength", MARKETPLACES.commonTitleMaxLength(), "descriptionMaxLength",
+				"{{photos}} $1 \\", "titleMinLength", 16, "descriptionMinLength", 40, "titleMaxLength", MARKETPLACES.commonTitleMaxLength(), "descriptionMaxLength",
 				MARKETPLACES.commonDescriptionMaxLength()));
 
-		assertThat(prompt).contains("- photo-1.jpg", "{{photos}} $1 \\", "at most 77", "at most 3333");
+		assertThat(prompt).contains("- photo-1.jpg", "{{photos}} $1 \\", "at least 16 and at most 77", "at least 40 and at most 3333");
 	}
 
 	private static Form form(int titleMaxLength, int descriptionMaxLength) {
-		return new Form(titleMaxLength, descriptionMaxLength,
+		return new Form(16, titleMaxLength, 40, descriptionMaxLength,
 				Stream.of(ItemCondition.values()).collect(Collectors.toMap(value -> value, Enum::name)),
 				Stream.of(PackageSize.values()).collect(Collectors.toMap(value -> value, Enum::name)), null);
 	}
@@ -180,7 +217,8 @@ class ClaudeCodeTest {
 	}
 
 	private static ClaudeCodeProperties properties(List<String> command, Duration timeout) {
-		return new ClaudeCodeProperties(command, "token", "sonnet", timeout, 5);
+		return new ClaudeCodeProperties(command, "token", "sonnet", timeout, 5,
+				new ClaudeCodeProperties.Browser(timeout, 7));
 	}
 
 	private static List<String> strings(JsonNode array) {
