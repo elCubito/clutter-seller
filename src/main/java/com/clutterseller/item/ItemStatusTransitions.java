@@ -15,7 +15,15 @@ import java.util.Set;
  * READY_FOR_REVIEW  -&gt; PROCESSING         "regenerate"
  * READY_FOR_REVIEW  -&gt; APPROVED           approval with at least one selected marketplace
  * APPROVED          -&gt; READY_FOR_REVIEW   edit after approval
- * APPROVED          -&gt; LISTED             computed: every selected marketplace is listed
+ * APPROVED          -&gt; LISTED             computed: published on every selected marketplace
+ * APPROVED          -&gt; SOLD               computed: sold before it was published everywhere
+ * APPROVED          -&gt; ARCHIVED           computed: approved again without the only unpublished marketplace,
+ *                                            while the other listing is closed
+ * LISTED            -&gt; SOLD               computed: a listing closed as sold
+ * LISTED            -&gt; ARCHIVED           computed: every listing closed, none as sold
+ * ARCHIVED          -&gt; LISTED             computed: listing resumed
+ * SOLD              -&gt; LISTED             computed: sale undone
+ * SOLD              -&gt; APPROVED           computed: sale undone, one marketplace still unpublished
  * </pre>
  * Every other pair, including a status to itself, is illegal.
  *
@@ -44,8 +52,11 @@ public final class ItemStatusTransitions {
 			case NEW, GENERATION_FAILED -> Set.of(ItemStatus.PROCESSING);
 			case PROCESSING -> Set.of(ItemStatus.READY_FOR_REVIEW, ItemStatus.GENERATION_FAILED);
 			case READY_FOR_REVIEW -> Set.of(ItemStatus.PROCESSING, ItemStatus.APPROVED);
-			case APPROVED -> Set.of(ItemStatus.READY_FOR_REVIEW, ItemStatus.LISTED);
-			case LISTED -> Set.of();
+			case APPROVED -> Set.of(ItemStatus.READY_FOR_REVIEW, ItemStatus.LISTED, ItemStatus.SOLD,
+					ItemStatus.ARCHIVED);
+			case LISTED -> Set.of(ItemStatus.SOLD, ItemStatus.ARCHIVED);
+			case SOLD -> Set.of(ItemStatus.LISTED, ItemStatus.APPROVED);
+			case ARCHIVED -> Set.of(ItemStatus.LISTED);
 		};
 	}
 
