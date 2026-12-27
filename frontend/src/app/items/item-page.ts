@@ -30,7 +30,7 @@ import { StatusBadge } from './status-badge';
           <app-photo-strip
             [itemId]="current.id"
             [photos]="current.photos"
-            [busy]="busy()"
+            [busy]="busy() || item.isLoading()"
             (reordered)="reorder($event)"
           />
         </section>

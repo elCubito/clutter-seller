@@ -26,6 +26,7 @@ interface PickedPhoto {
             accept="image/jpeg,image/png"
             capture="environment"
             data-testid="camera"
+            [disabled]="sending()"
             (change)="add($event)"
           />
         </label>
@@ -37,6 +38,7 @@ interface PickedPhoto {
             accept="image/jpeg,image/png"
             multiple
             data-testid="gallery"
+            [disabled]="sending()"
             (change)="add($event)"
           />
         </label>
@@ -67,6 +69,7 @@ interface PickedPhoto {
             rows="3"
             maxlength="1000"
             [value]="note()"
+            [disabled]="sending()"
             (input)="note.set($any($event.target).value)"
             placeholder="np. kurtka Zara, rozmiar M, mała plamka na rękawie"
           ></textarea>
@@ -94,6 +97,10 @@ interface PickedPhoto {
     .button:focus-within {
       outline: 3px solid var(--accent);
       outline-offset: 2px;
+    }
+    .button:has(:disabled) {
+      opacity: 0.55;
+      cursor: default;
     }
     ol {
       list-style: none;

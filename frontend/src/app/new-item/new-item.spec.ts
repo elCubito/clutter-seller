@@ -53,6 +53,9 @@ describe('NewItem', () => {
     await fixture.whenStable();
 
     expect(submit()?.disabled).toBe(true);
+    // Anything added now would not be part of the request, and would be lost with the reset after it.
+    const inputs = [...element.querySelectorAll<HTMLInputElement>('input, textarea')];
+    expect(inputs.map((input) => input.disabled)).toEqual([true, true, true]);
     const request = http.expectOne({ method: 'POST', url: '/api/items' });
     const body = request.request.body as FormData;
     expect(body.getAll('photos').map((photo) => (photo as File).name)).toEqual([
