@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import com.clutterseller.ApiClientConfiguration;
 import com.clutterseller.TestcontainersConfiguration;
@@ -24,6 +25,7 @@ import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.GenerationService;
 import com.clutterseller.item.ItemService;
 import com.clutterseller.item.ItemStatus;
+import com.clutterseller.item.ListingService;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.photo.TestImages;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,6 +52,9 @@ class FormFillingIntegrationTest {
 
 	@Autowired
 	private ItemService itemService;
+
+	@Autowired
+	private ListingService listingService;
 
 	@Autowired
 	private GenerationService generation;
@@ -133,6 +138,55 @@ class FormFillingIntegrationTest {
 		itemService.approve(id, Set.of(Marketplace.OLX));
 
 		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("OUTDATED");
+	}
+
+	@Test
+	void canBeStoppedAndStartedAgain() throws InterruptedException {
+		UUID id = approvedItem(Drafts.JACKET);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch interrupted = new CountDownLatch(1);
+		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted))
+				.willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		start(id, "olx");
+		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+		assertThat(mvc.delete().uri("/api/items/{id}/listings/olx/form", id)).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("STOPPED");
+		assertThat(interrupted.await(5, TimeUnit.SECONDS)).isTrue();
+		assertThat(start(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
+		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson().extractingPath("$.status")
+				.isEqualTo("FILLED"));
+	}
+
+	@Test
+	void stopsWhenTheItemIsMarkedAsListed() throws InterruptedException {
+		UUID id = approvedItem(Drafts.JACKET);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch interrupted = new CountDownLatch(1);
+		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted))
+				.willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		start(id, "olx");
+		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+		listingService.publish(id, Marketplace.OLX, "https://www.olx.pl/" + id);
+
+		assertThat(interrupted.await(5, TimeUnit.SECONDS)).isTrue();
+		assertThat(start(id, "vinted")).hasStatus(HttpStatus.ACCEPTED);
+		await().untilAsserted(() -> assertThat(status(id, "vinted")).bodyJson().extractingPath("$.status")
+				.isEqualTo("FILLED"));
+	}
+
+	private static FormFiller.Result waitForInterruption(CountDownLatch started, CountDownLatch interrupted) {
+		started.countDown();
+		try {
+			Thread.sleep(30_000);
+			throw new IllegalStateException("not interrupted");
+		}
+		catch (InterruptedException e) {
+			interrupted.countDown();
+			throw new AiException(FailureReason.UNAVAILABLE, "interrupted");
+		}
 	}
 
 	@Test

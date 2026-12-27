@@ -17,6 +17,7 @@ import com.clutterseller.item.ListingOverview.Entry;
 import com.clutterseller.item.ListingOverview.Expiry;
 import com.clutterseller.photo.PhotoDetails;
 import com.clutterseller.photo.PhotoService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,12 +35,16 @@ public class ListingService {
 
 	private final MarketplaceProperties properties;
 
+	private final ApplicationEventPublisher events;
+
 	private final Clock clock;
 
-	ListingService(ItemRepository items, PhotoService photoService, MarketplaceProperties properties, Clock clock) {
+	ListingService(ItemRepository items, PhotoService photoService, MarketplaceProperties properties,
+			ApplicationEventPublisher events, Clock clock) {
 		this.items = items;
 		this.photoService = photoService;
 		this.properties = properties;
+		this.events = events;
 		this.clock = clock;
 	}
 
@@ -47,6 +52,7 @@ public class ListingService {
 	@Transactional
 	public void publish(UUID itemId, Marketplace marketplace, String url) {
 		change(itemId, (item, now) -> item.recordListing(marketplace, url, now));
+		events.publishEvent(new ListingPublished(itemId, marketplace));
 	}
 
 	/** Corrects the link of an active listing. */

@@ -5,6 +5,7 @@ import java.util.UUID;
 import com.clutterseller.item.Marketplace;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +33,12 @@ class FormController {
 	@ResponseStatus(HttpStatus.ACCEPTED)
 	void start(@PathVariable UUID id, @PathVariable Marketplace marketplace) {
 		service.start(id, marketplace);
+	}
+
+	@DeleteMapping
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void stop(@PathVariable UUID id, @PathVariable Marketplace marketplace) {
+		service.stop(id, marketplace);
 	}
 
 	@ExceptionHandler

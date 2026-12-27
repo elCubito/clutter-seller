@@ -126,7 +126,7 @@ export interface PriceDetails {
 export interface FormFilling {
   supported: boolean;
   /** Null when it has not been tried yet. */
-  status: 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | 'OUTDATED' | null;
+  status: 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | 'STOPPED' | 'OUTDATED' | null;
   failureReason: FailureReason | null;
   toCheck: string[];
 }
@@ -208,6 +208,10 @@ export class ItemsApi {
   /** Starts filling in the form in Chrome on the computer where the server runs. */
   fillForm(id: string, marketplace: Marketplace): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/form`, null);
+  }
+
+  stopFillingForm(id: string, marketplace: Marketplace): Observable<void> {
+    return this.http.delete<void>(`${ITEMS}/${id}/listings/${marketplace}/form`);
   }
 
   delete(id: string): Observable<void> {
