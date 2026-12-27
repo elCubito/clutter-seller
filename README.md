@@ -8,7 +8,7 @@ A private, single-user app for quickly listing used items for sale.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
 5. A custom Chrome extension fills in the "add listing" form on the open OLX/Vinted page. A human always clicks "Publish".
 
-> **Status:** Stage 0 – project skeleton. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** Stage 1 – items and photos (backend API). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Tech stack
 
@@ -42,6 +42,28 @@ cp .env.example .env   # optional; compose.yaml has dev defaults
 
 Spring Boot's Docker Compose support starts PostgreSQL from `compose.yaml` automatically.
 Check the app at <http://localhost:8080/actuator/health>.
+
+Uploaded photos are stored in `./data/photos` (setting `clutter.photos.storage-dir`).
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/items` | Create an item from `multipart/form-data`: `photos` (one or more JPEG/PNG files), optional `note` |
+| `GET` | `/api/items` | List items, newest first |
+| `GET` | `/api/items/{id}` | Item details with photos and listings |
+| `DELETE` | `/api/items/{id}` | Delete an item with its photos |
+| `PUT` | `/api/items/{id}/photos/order` | Reorder photos: `{"photoIds": [...]}`, the first one is the main photo |
+| `GET` | `/api/items/{id}/photos/{photoId}` | Photo file; append `/thumbnail` for the preview |
+
+Errors are returned as `application/problem+json` (RFC 9457). Photos are re-encoded on upload, so EXIF data,
+including the GPS position, never reaches the disk.
+
+There is no authentication yet (planned for Stage 2), so do not expose the app outside your own machine.
+
+```sh
+curl -F photos=@front.jpg -F photos=@back.jpg -F "note=Winter jacket" http://localhost:8080/api/items
+```
 
 ## Tests
 
