@@ -3,8 +3,8 @@
 Written for a DS220+ with DSM 7.2 or newer. The names of menus may differ slightly between versions of DSM.
 Nothing here opens the app to the internet: it is reachable only from the home network.
 
-You need about an hour, a PC with [Claude Code](https://code.claude.com/docs/en/setup) and an account on GitHub that
-can read the image.
+You need about an hour, a PC with [Claude Code](https://code.claude.com/docs/en/setup), and an account on
+GitHub.
 
 ## 1. Give the NAS a fixed address
 
@@ -13,12 +13,32 @@ In the settings of your router, reserve the current address of the NAS (often ca
 
 Do **not** forward any port to the NAS and do not turn on QuickConnect for this app.
 
-## 2. Create a token for the image
+## 2. Create the private package for the image
 
-The image is private, because it contains Claude Code.
+The image contains Claude Code, which may not be passed on, so it must never be public. GitHub makes packages created
+by this (public) repository public, therefore you create the package yourself, once. If you do not want to use GitHub for
+this at all, skip to [Without a registry](#without-a-registry).
 
-1. On GitHub, open **Settings → Developer settings → Personal access tokens → Tokens (classic)**.
-2. Generate a token with only the **`read:packages`** permission. Copy it; it is shown once.
+1. Open your profile on GitHub → **Packages**. If there is a `clutter-seller` package, open its settings and delete it.
+   It holds only a harmless test image.
+2. Under **Settings → Developer settings → Personal access tokens → Tokens (classic)**, create two tokens and copy them:
+   one with **`write:packages`** for the PC, valid for a day, and one with only **`read:packages`** for the NAS.
+3. On the PC, with Docker running:
+
+   ```sh
+   docker login ghcr.io -u your-github-user          # paste the write:packages token as the password
+   docker pull busybox:stable
+   docker tag busybox:stable ghcr.io/elcubito/clutter-seller:visibility-check
+   docker push ghcr.io/elcubito/clutter-seller:visibility-check
+   docker logout ghcr.io
+   ```
+
+4. Open the new package on GitHub. It must be marked **Private**; if it is not, delete it and use
+   [Without a registry](#without-a-registry).
+5. In **Package settings → Manage Actions access**, add the repository `clutter-seller` with the role **Write**.
+6. In the repository, open **Actions → Image**, choose the newest run on `main` and click **Re-run all jobs**. After
+   that, every change on `main` publishes a new image by itself. If the run shows a warning that the image was not
+   published, check points 4 and 5.
 
 ## 3. Get a token for Claude
 
@@ -43,7 +63,7 @@ In **Control Panel → Terminal & SNMP**, turn on SSH for a moment. On the PC, o
 
 ```sh
 ssh your-dsm-user@192.168.1.50
-sudo docker login ghcr.io -u your-github-user     # paste the token from step 2 as the password
+sudo docker login ghcr.io -u your-github-user     # paste the read:packages token as the password
 sudo docker pull ghcr.io/elcubito/clutter-seller:latest
 sudo docker run --rm --entrypoint claude ghcr.io/elcubito/clutter-seller:latest --version
 ```
@@ -104,6 +124,27 @@ If `docker-compose.prod.yml` has changed in the repository, copy the new version
 An older version may not understand a database that a newer one has upgraded. So set
 `CLUTTER_IMAGE=ghcr.io/elcubito/clutter-seller:<commit id>` in `.env`, and then load `data/before-update.dump` as
 described in [Restoring](#restoring). Changes made since the update are lost.
+
+## Without a registry
+
+The image can also be built on a PC and copied to the NAS as a file (about 350 MB). On the PC, in the folder of the
+repository:
+
+```sh
+docker build --platform linux/amd64 -t clutter-seller:latest .
+docker save -o clutter-seller.tar clutter-seller:latest
+```
+
+Copy `clutter-seller.tar` into `docker/clutter-seller` on the NAS, add `CLUTTER_IMAGE=clutter-seller:latest` to `.env`
+there, and over SSH run:
+
+```sh
+cd /volume1/docker/clutter-seller
+sudo docker load -i clutter-seller.tar
+sudo docker run --rm --entrypoint claude clutter-seller:latest --version
+```
+
+This replaces the login and the pull in step 5, and `docker compose pull` when updating. Go on with step 6.
 
 ## Backup
 

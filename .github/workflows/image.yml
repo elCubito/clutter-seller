@@ -24,9 +24,7 @@ jobs:
 
       - name: Build
         run: |
-          docker build --platform linux/amd64 \
-            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
-            -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+          docker build --platform linux/amd64 -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
 
       - name: Test
         run: bash scripts/smoke-test.sh "$IMAGE:latest"
@@ -37,6 +35,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-          bash scripts/require-private-package.sh elcubito/clutter-seller
-          docker push "$IMAGE:${{ github.sha }}"
-          docker push "$IMAGE:latest"
+          if bash scripts/is-package-private.sh elcubito/clutter-seller; then
+            docker push "$IMAGE:${{ github.sha }}"
+            docker push "$IMAGE:latest"
+          else
+            echo "::warning::The image was not published, because there is no private package for it. See docs/DEPLOY-SYNOLOGY.md, step 2."
+          fi
