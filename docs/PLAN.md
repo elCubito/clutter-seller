@@ -1,6 +1,6 @@
 # clutter-seller – plan etapów (docs/PLAN.md)
 
-Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta o commit i proponuje komunikat (commit tylko na prośbę, zgodnie z CLAUDE.md). Kryteria "gotowe" są na końcu etapu.
+Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i kończy się zielonym `./mvnw verify`, pushem i Pull Requestem do `main` z opisem zmian i decyzji. Merguje właściciel po zielonym CI (szczegóły: "Tryb pracy" w CLAUDE.md). Kryteria "gotowe" są na końcu etapu.
 
 ## Etap 0 – Szkielet projektu
 - Spring Boot 4.x (Maven) **w korzeniu repo**, `groupId` `com.clutterseller`, pakiety modułów zgodnie z CLAUDE.md, Actuator `/actuator/health`
@@ -10,7 +10,7 @@ Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta 
 **Gotowe:** `./mvnw verify` przechodzi lokalnie i w CI, aplikacja startuje z Postgresem z compose.
 
 ## Etap 1 – Przedmioty i zdjęcia (backend)
-- Encje `Item`, `Photo` (z `position`), `Listing` (service, selected, listedAt, url), migracje
+- Encje `Item`, `Photo` (z `position`), `Listing` (marketplace, selected, listedAt, url), migracje
 - Statusy i tabela przejść z CLAUDE.md w jednym miejscu kodu + testy jednostkowe wszystkich dozwolonych i niedozwolonych przejść; `LISTED` wyliczany z `Listing`
 - REST: utworzenie przedmiotu z wieloma zdjęciami (multipart) + opcjonalna notatka; zmiana kolejności zdjęć
 - Zapis plików na dysku, miniatury, usunięcie EXIF/GPS, limit rozmiaru, kompresja

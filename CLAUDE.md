@@ -13,7 +13,7 @@ Prywatna aplikacja (jeden użytkownik, bez kont) do szybkiego wystawiania używa
    - sprawdzam i **sam** klikam "Opublikuj".
 
 Projekt ma też dwa inne cele:
-- **Nauka**: właściciel ma 16 lat doświadczenia w Javie, ale na wewnętrznych frameworkach. Uczy się Spring Boota, Angulara, TypeScriptu, Dockera i CI.
+- **Zrozumienie**: właściciel ma umieć omówić architekturę i kluczowe decyzje na rozmowie rekrutacyjnej.
 - **Portfolio**: kod ma być czysty, przetestowany i dobrze udokumentowany. To pierwszy publiczny projekt właściciela.
 
 ## Granice rozszerzenia (WAŻNE, nie łamać)
@@ -24,12 +24,12 @@ Projekt ma też dwa inne cele:
 - Minimalne uprawnienia (`activeTab`, `scripting`, `storage` i dostęp tylko do adresu backendu). Właściciel świadomie akceptuje ryzyko po stronie regulaminów serwisów.
 
 ## Tryb pracy (WAŻNE)
-- Przed każdą większą zmianą przedstaw plan i poczekaj na akceptację.
-- Przy nowej technologii lub koncepcji (Spring, Angular, Chrome Extensions MV3, Testcontainers itp.) wyjaśnij krótko, *dlaczego* tak, a nie inaczej. Wskaż alternatywę i podaj link do oficjalnej dokumentacji.
-- Gdy właściciel napisze "sam to napiszę", przygotuj tylko szkielet z TODO i testy, a implementację zostaw jemu. Potem zrób review jego kodu.
-- Pracuj małymi krokami. Po każdym kroku: build, testy i krótkie podsumowanie, co powstało. Commit tylko na prośbę.
+- Claude implementuje całość samodzielnie, etapami z `docs/PLAN.md`. Nie wybiega do kolejnego etapu.
+- Każdy etap na gałęzi `stage-N`, małe tematyczne commity. Koniec etapu: zielony `./mvnw verify`, push i Pull Request do `main` z opisem zmian i decyzji. Merguje właściciel po zielonym CI.
+- Na początku etapu pokaż krótki plan. Czekaj na akceptację tylko, jeśli plan odbiega od `PLAN.md` albo wymaga decyzji z istotnymi kompromisami lub nieodwracalnej. Drobne decyzje podejmuj sam i opisz je w PR.
+- Na koniec etapu: podsumowanie (co powstało, decyzje) i sekcja "Co warto umieć wyjaśnić" (3–5 punktów).
+- Kroki wymagające właściciela (fixture'y HTML formularzy, testy na prawdziwych OLX/Vinted, wdrożenie na NAS, sekrety) zgłaszaj jako listę zadań dla właściciela i kontynuuj, co się da.
 - Nie dodawaj zależności bez uzasadnienia.
-- Pracuj etapami z `docs/PLAN.md`. Nie wybiegaj do kolejnego etapu.
 - Przy integracjach (Claude Code headless, Chrome Extensions API) najpierw sprawdź **aktualną** dokumentację. Nie zgaduj flag ani API z pamięci. Wartości zależne od serwisów (limity długości, etykiety stanów, gabaryty) odczytuj z fixture'ów, nie zgaduj.
 
 ## Układ repozytorium
@@ -65,7 +65,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | APPROVED | READY_FOR_REVIEW | edycja po zatwierdzeniu |
 | APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy mają wystawione ogłoszenie |
 
-- Encja `Listing` (item, service `OLX|VINTED`, selected, listedAt, url). `LISTED` nie jest ustawiany ręcznie, tylko wynika ze stanu `Listing`-ów.
+- Encja `Listing` (item, marketplace `OLX|VINTED`, selected, listedAt, url). `LISTED` nie jest ustawiany ręcznie, tylko wynika ze stanu `Listing`-ów.
 
 ### `photo`
 - Upload, `position` (kolejność; 0 = zdjęcie główne), miniatury, **usuwanie EXIF (w tym GPS) przed jakimkolwiek wysłaniem dalej**.
