@@ -1,0 +1,22 @@
+{
+  "name": "clutter-seller-extension",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "format": "prettier --write src test e2e *.ts *.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^24.19.5",
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "~6.0.2",
+    "vitest": "^5.1.2"
+  }
+}

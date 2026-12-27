@@ -1,0 +1,117 @@
+:root {
+  color-scheme: light dark;
+  --accent: light-dark(#0f766e, #5eead4);
+  --on-accent: light-dark(#ffffff, #0b2b28);
+  --line: light-dark(#c9d0d7, #434a52);
+  --muted: light-dark(#57606a, #a3abb3);
+  --error: light-dark(#b42318, #fda29b);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  width: 360px;
+  margin: 0;
+  padding: 12px;
+  font:
+    14px/1.45 system-ui,
+    sans-serif;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+h1 {
+  font-size: 16px;
+  margin: 0;
+}
+
+main,
+form {
+  display: grid;
+  gap: 10px;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+}
+
+input:not([type='radio']),
+select {
+  display: block;
+  width: 100%;
+  margin-top: 3px;
+  padding: 7px;
+  font: inherit;
+}
+
+fieldset {
+  display: flex;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+fieldset label {
+  font-weight: 400;
+}
+
+button {
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+#publication {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+#message {
+  margin: 0 0 10px;
+}
+
+#message.error {
+  color: var(--error);
+}
+
+.muted {
+  margin: 0;
+  color: var(--muted);
+}
+
+#report {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
