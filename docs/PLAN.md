@@ -1,6 +1,6 @@
 # clutter-seller – plan etapów (docs/PLAN.md)
 
-Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta o commit i proponuje komunikat (commit tylko na prośbę, zgodnie z CLAUDE.md). Kryteria "gotowe" są na końcu etapu.
+Każdy etap powstaje na gałęzi `stage-N` w małych tematycznych commitach i kończy się zielonym `./mvnw verify`, pushem i Pull Requestem do `main` z opisem zmian i decyzji. Merguje właściciel po zielonym CI (szczegóły: "Tryb pracy" w CLAUDE.md). Kryteria "gotowe" są na końcu etapu.
 
 ## Etap 0 – Szkielet projektu
 - Spring Boot 4.x (Maven) **w korzeniu repo**, `groupId` `com.clutterseller`, pakiety modułów zgodnie z CLAUDE.md, Actuator `/actuator/health`
@@ -10,19 +10,26 @@ Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta 
 **Gotowe:** `./mvnw verify` przechodzi lokalnie i w CI, aplikacja startuje z Postgresem z compose.
 
 ## Etap 1 – Przedmioty i zdjęcia (backend)
-- Encje `Item`, `Photo` (z `position`), `Listing` (service, selected, listedAt, url), migracje
+- Encje `Item`, `Photo` (z `position`), `Listing` (marketplace, selected, listedAt, url), migracje
 - Statusy i tabela przejść z CLAUDE.md w jednym miejscu kodu + testy jednostkowe wszystkich dozwolonych i niedozwolonych przejść; `LISTED` wyliczany z `Listing`
 - REST: utworzenie przedmiotu z wieloma zdjęciami (multipart) + opcjonalna notatka; zmiana kolejności zdjęć
 - Zapis plików na dysku, miniatury, usunięcie EXIF/GPS, limit rozmiaru, kompresja
 - Lista i szczegóły przedmiotów, usuwanie
 **Gotowe:** testy integracyjne (Testcontainers); zdjęcia po zapisie nie mają GPS; testy przejść statusów.
 
+## Etap 1b – Model ogłoszeń (backend)
+- Migracja V3 i `Listing` ze statusami `PENDING / ACTIVE / CLOSED` według CLAUDE.md; kolumna `selected` znika, bo wiersz istnieje tylko dla wybranego serwisu
+- Statusy przedmiotu `SOLD` i `ARCHIVED`, nowa tabela przejść, wyliczanie z listingów
+- Walidacja URL-a (https, domena serwisu, unikalność)
+- Bez nowego API i widoków: powstaną w etapach 5 i 9
+**Gotowe:** testy wszystkich dozwolonych i niedozwolonych przejść przedmiotu i ogłoszenia; migracja V2 → V3 sprawdzona na danych.
+
 ## Etap 2 – Frontend (Angular)
 - Angular w `frontend/` (Angular CLI, standalone components, signals), proxy `/api` w dev, build przez Mavena do static resources; fallback na `index.html` dla routingu
 - Ekran telefonu ("Nowy przedmiot"): aparat (`<input type="file" accept="image/*" capture multiple>`), podgląd, notatka, "Wyślij" – maks. 3 dotknięcia
 - Manifest (`ng add @angular/pwa`) + skrót na ekranie głównym (pełna PWA wymaga HTTPS)
 - Ekran PC: lista przedmiotów ze statusem, szczegóły; Basic Auth
-**Gotowe:** z telefonu w sieci domowej da się dodać przedmiot, widać go na PC; `ng test` w CI.
+**Gotowe:** z telefonu w sieci domowej da się dodać przedmiot, widać go na PC; `ng test` i E2E (Playwright: dodanie przedmiotu, lista, szczegóły) w CI.
 
 ## Etap 3 – Generowanie ogłoszenia przez AI (subskrypcja Claude)
 - Spike: aktualna dokumentacja Claude Code headless (JSON, ograniczenie narzędzi, limit tur, uprawnienia); ręczny test `claude -p` na 2 zdjęciach
@@ -38,7 +45,7 @@ Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta 
 **Gotowe:** testy jednostkowe statystyk (w tym 0 i 1 oferta).
 
 ## Etap 5 – Ekran przeglądu i API eksportu
-- Ekran "Przejrzyj i zatwierdź": edycja pól, cena z podglądem statystyk, wybór serwisów (`Listing.selected`), zatwierdzenie → APPROVED
+- Ekran "Przejrzyj i zatwierdź": edycja pól, cena z podglądem statystyk, wybór serwisów, zatwierdzenie → APPROVED (tworzy `Listing` `PENDING`)
 - Moduł `export`: lista przedmiotów do wystawienia, payload per serwis (mapowanie enumów na etykiety serwisu, awaryjne przycięcie do limitów z konfiguracji, zdjęcia ~1600 px bez EXIF w kolejności `position`), "oznacz jako wystawione + link"
 - Wartości limitów i etykiet na razie jako konfiguracja z placeholderami; uzupełniane w etapach 7–8 z fixture'ów
 - Basic Auth; **bez CORS** (patrz CLAUDE.md)
@@ -50,7 +57,7 @@ Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta 
 - `extension/`: Manifest V3, TypeScript strict, bundler, stały klucz w manifeście (stałe ID)
 - Popup: ustawienia (adres backendu, hasło), lista przedmiotów z API eksportu, wybór przedmiotu i serwisu
 - Pobieranie danych i zdjęć w kontekście rozszerzenia; wstrzyknięcie skryptu na aktywną kartę po kliknięciu; rozpoznanie, czy karta to formularz OLX/Vinted (inaczej komunikat)
-- Build i testy w CI, instrukcja instalacji w README
+- Build, testy i E2E (Playwright, Chromium z rozpakowanym rozszerzeniem, strony z fixture'ów) w CI, instrukcja instalacji w README
 **Gotowe:** po kliknięciu na stronie formularza rozszerzenie wypisuje w konsoli odebrany payload; na innej stronie pokazuje komunikat.
 
 ## Etap 7 – Wypełnianie formularza OLX
@@ -60,28 +67,38 @@ Każdy etap kończy się działającym buildem i testami. Po etapie Claude pyta 
 - Kategoria: najpierw podpowiedź w panelu, potem w miarę możliwości automatycznie
 - Raport po wypełnieniu: pola ✓ / "uzupełnij ręcznie"
 - Rozszerzenie **nie klika** publikacji; po publikacji popup proponuje URL aktywnej karty → "oznacz jako wystawione"
-**Gotowe:** testy na fixture; ręczny test: prawdziwe ogłoszenie wypełnione i opublikowane własnym kliknięciem.
+**Gotowe:** testy jednostkowe i E2E na fixture; ręczny test właściciela: prawdziwe ogłoszenie wypełnione i opublikowane własnym kliknięciem.
 
 ## Etap 8 – Wypełnianie formularza Vinted
 - Analogicznie do etapu 7: fixture, odczyt limitów i etykiet, adapter `vinted` (marka, rozmiar, stan, kategoria, zdjęcia), raport pól
-**Gotowe:** testy na fixture; ręczny test na prawdziwym ogłoszeniu.
+**Gotowe:** testy jednostkowe i E2E na fixture; ręczny test właściciela na prawdziwym ogłoszeniu.
 
-## Etap 9 – Wdrożenie na Synology DS220+
+## Etap 9 – Moje ogłoszenia
+- REST: lista ogłoszeń z filtrami i licznikami oraz akcje: sprzedane, cofnij sprzedaż, zamknij, wznów, edytuj link
+- Widok "Moje ogłoszenia" (PC i telefon):
+  - zakładki z licznikami: Aktywne / Do zamknięcia / Zamknięte; ogłoszenie jest zawsze w dokładnie jednej
+  - filtr serwisu, wyszukiwanie po tytule
+  - wiersz: miniatura, tytuł, cena, znaczek serwisu, data wystawienia i liczba dni, link "Otwórz na OLX/Vinted ↗" (nowa karta, `rel="noopener noreferrer"`)
+  - akcje jednym kliknięciem: Sprzedane (opcjonalnie cena sprzedaży), Cofnij sprzedaż, Zamknij (powód), Wznów, Edytuj link
+  - zamknięte wyraźnie odróżnione: wyszarzone, powód, data
+- Sprzedaż w jednym serwisie przenosi pozostałe aktywne ogłoszenia przedmiotu do "Do zamknięcia", dopóki nie oznaczę ich jako zamknięte
+- Ważność ogłoszenia per serwis (dni) i próg "wkrótce wygasa" w konfiguracji; wartości podaje właściciel, bez nich oznaczenie się nie pokazuje
+- Statusów nie sprawdzamy na stronach serwisów, wszystkie zmiany ręczne
+**Gotowe:** testy API; E2E: sprzedaż na jednym serwisie → drugie ogłoszenie w "Do zamknięcia" → zamknięcie; wznowienie wygasłego; cofnięcie sprzedaży.
+
+## Etap 10 – Wdrożenie na Synology DS220+
 - NAS: Intel Celeron J4025 (x86-64), 10 GB RAM → obraz `linux/amd64`, budowany w GitHub Actions
 - Dockerfile multi-stage: Angular + backend + Claude Code CLI, użytkownik nie-root; obraz w **prywatnym** GHCR (CLI nie jest open source) lub instalacja CLI przy starcie kontenera
-- `docker-compose.prod.yml`: app + postgres, wolumeny, limity pamięci, restart policy, healthcheck; **port wiązany do adresu LAN NAS-a** (np. `192.168.1.50:8088:8080`), bo Docker omija zaporę DSM
+- `docker-compose.prod.yml`: app + postgres, wolumeny, limity pamięci (heap musi zmieścić jedno zdekodowane zdjęcie 50 Mpx, ok. 200 MB), restart policy, healthcheck; **port wiązany do adresu LAN NAS-a** (np. `192.168.1.50:8088:8080`), bo Docker omija zaporę DSM
 - Stały IP NAS-a (rezerwacja DHCP); adres backendu w ustawieniach rozszerzenia
 - `docs/DEPLOY-SYNOLOGY.md` dla początkującego: Container Manager, projekt z compose, `.env` (token z `claude setup-token`), logowanie do GHCR, aktualizacja, backup (Hyper Backup), opcjonalnie Tailscale
 **Gotowe:** aplikacja działa na NAS-ie; telefon, PC i rozszerzenie łączą się w LAN; z zewnątrz port niedostępny.
 
-## Etap 10 – Szlif portfolio
-- README: zrzuty ekranu, diagram architektury (backend + Angular + rozszerzenie), ADR w `docs/adr/` (m.in. "AI przez Claude Code headless", "rozszerzenie zamiast API serwisów", "Listing jako osobna encja"), uruchomienie w 3 komendach
-- Pokrycie testami kluczowych modułów, badge CI
-- Opcjonalnie: Spring Modulith – test weryfikujący granice modułów (`ApplicationModules.verify()`) i wygenerowana dokumentacja modułów
+## Etap 11 – README
+- Instalacja, uruchomienie, aktualizacja i backup (aplikacja na NAS-ie i rozszerzenie), z odnośnikiem do `docs/DEPLOY-SYNOLOGY.md`
+**Gotowe:** da się zainstalować, zaktualizować i odtworzyć aplikację z backupu, idąc krok po kroku za README.
 
 ## Wersja 2 (później)
-- Zarządzanie ogłoszeniami: status, linki, przypomnienia o odświeżeniu
-- "Sprzedane na Vinted" → lista "do zakończenia na OLX" z linkiem (zakończenie ręczne)
 - Automatyczne ponowienie dla `RATE_LIMITED`
 - Kolejni dostawcy AI (Anthropic API przez Spring AI, OpenAI, Gemini, Ollama)
 - HTTPS w LAN (pełna PWA)
