@@ -8,13 +8,13 @@ A private, single-user app for quickly listing used items for sale.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
 5. A custom Chrome extension fills in the "add listing" form on the open OLX/Vinted page. A human always clicks "Publish".
 
-> **Status:** Stage 5 – AI drafts and prices, review and approval, export API for the extension. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** Stage 6 – AI drafts and prices, review and approval, extension connected to the app (it does not fill in the forms yet). See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Tech stack
 
 - **Backend:** Java 25, Spring Boot 4, Spring Data JPA, Flyway, PostgreSQL
 - **Frontend:** Angular 22, served by the backend
-- **Browser extension:** Chrome Manifest V3, TypeScript (planned, Stage 6)
+- **Browser extension:** Chrome Manifest V3, TypeScript
 - **Tests:** JUnit 5, AssertJ, Spring Boot Test, Testcontainers, Vitest, Playwright
 - **Ops:** Docker Compose, GitHub Actions
 
@@ -26,7 +26,7 @@ A private, single-user app for quickly listing used items for sale.
 | `compose.yaml` | PostgreSQL for local development |
 | `docs/` | Roadmap and design notes |
 | `frontend/` | Angular app; end-to-end tests in `frontend/e2e` |
-| `extension/` | Chrome extension (Stage 6) |
+| `extension/` | Chrome extension; end-to-end tests in `extension/e2e` |
 
 ## Prerequisites
 
@@ -51,6 +51,28 @@ For frontend work, keep the backend running and start `npm start` in `frontend/`
 changes and passes `/api` to the backend.
 
 Uploaded photos are stored in `./data/photos` (setting `clutter.photos.storage-dir`).
+
+## Browser extension
+
+Build it (Node.js 24):
+
+```sh
+cd extension
+npm ci
+npm run build
+```
+
+Install it in Chrome:
+
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked** and choose `extension/dist`.
+3. Pin the extension, click its icon and enter the address of the app (e.g. `http://localhost:8080`), the user name
+   and the password. Chrome asks for access to that address. If the question closes the popup, open it again.
+
+After an update, run `npm run build` again and click the reload icon on `chrome://extensions`.
+
+To use it, open the "add listing" form on OLX or Vinted, click the icon, choose an item and click **Przenieś dane**.
+The extension acts only after that click and never submits the form.
 
 ## API
 
@@ -89,6 +111,13 @@ End-to-end tests run against the built app, so run `verify` first:
 cd frontend
 npx playwright install chromium
 npm run e2e
+```
+
+The extension has its own tests. They run on local pages and cannot reach the real marketplaces:
+
+```sh
+cd extension
+npm run build && npm test && npm run e2e
 ```
 
 Integration tests start a throwaway PostgreSQL container via Testcontainers, so Docker must be running.

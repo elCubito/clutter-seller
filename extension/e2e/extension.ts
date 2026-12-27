@@ -1,8 +1,16 @@
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type BrowserContext, chromium, type Page, test as base } from '@playwright/test';
 import { FakeBackend } from './backend';
+
+/** Address of this computer in the local network, if it is in one. */
+export const LAN_ADDRESS = Object.values(networkInterfaces())
+  .flatMap((addresses) => addresses ?? [])
+  .find(
+    ({ family, internal, address }) =>
+      family === 'IPv4' && !internal && /^(10|172|192\.168)\./.test(address),
+  )?.address;
 
 /** Follows from the "key" in the manifest. */
 const EXTENSION_ID = 'adhjhkhekpjjdfpagoafckpbekmhhgib';
@@ -37,6 +45,7 @@ export const test = base.extend<Fixtures>({
     const manifest = JSON.parse(await readFile(manifestFile, 'utf8'));
     manifest.host_permissions = [
       'http://nas.test/*',
+      ...(LAN_ADDRESS ? [`http://${LAN_ADDRESS}/*`] : []),
       'https://www.olx.pl/*',
       'https://www.vinted.pl/*',
       'https://example.com/*',
@@ -48,7 +57,8 @@ export const test = base.extend<Fixtures>({
       args: [
         `--disable-extensions-except=${extension}`,
         `--load-extension=${extension}`,
-        '--host-resolver-rules=MAP nas.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
+        '--host-resolver-rules=MAP nas.test 127.0.0.1, MAP * ~NOTFOUND, EXCLUDE 127.0.0.1' +
+          (LAN_ADDRESS ? `, EXCLUDE ${LAN_ADDRESS}` : ''),
       ],
     });
     await context.route(/^https:\/\/(www\.olx\.pl|www\.vinted\.pl|example\.com)\//, (route) => {

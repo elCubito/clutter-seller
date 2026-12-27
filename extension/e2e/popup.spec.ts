@@ -1,4 +1,4 @@
-import { expect, test } from './extension';
+import { expect, LAN_ADDRESS, test } from './extension';
 
 test('connects to the backend, sends the item to the form and records the listing', async ({
   context,
@@ -78,4 +78,39 @@ test('explains a wrong password and keeps the settings open', async ({
   await expect(page.getByRole('status')).toContainText('Zła nazwa użytkownika lub hasło');
   await popup.configure(address);
   await expect(page.getByLabel('Przedmiot')).toBeVisible();
+});
+
+test('is not stopped by the protection of private network addresses', async ({
+  context,
+  popup,
+  backend,
+}) => {
+  test.skip(!LAN_ADDRESS, 'This computer is not in a local network');
+  const page = await popup.open(await context.newPage());
+
+  await popup.configure(`http://${LAN_ADDRESS}:${await backend.start(LAN_ADDRESS)}`);
+
+  await expect(page.getByLabel('Przedmiot')).toBeVisible();
+});
+
+test('passes many large photos to the page', async ({ context, popup, backend, address }) => {
+  backend.photoCount = 20;
+  backend.photo = Buffer.alloc(1_500_000, 7);
+  const site = await context.newPage();
+  await site.goto('https://www.olx.pl/form');
+  const received = site.waitForEvent('console', (message) =>
+    message.text().startsWith('Clutter Seller'),
+  );
+  const page = await popup.open(site);
+  await popup.configure(address);
+
+  await page.getByRole('button', { name: 'Przenieś dane' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Przeniesiono', { timeout: 20_000 });
+  const lengths = await (
+    await received
+  )
+    .args()[1]!
+    .evaluate((data) => data.photos.map((photo: { base64: string }) => photo.base64.length));
+  expect(lengths).toEqual(Array(20).fill(2_000_000));
 });

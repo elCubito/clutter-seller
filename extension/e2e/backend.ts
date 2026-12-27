@@ -9,6 +9,8 @@ const PHOTO = readFileSync('public/icons/icon-128.png');
 export class FakeBackend {
   readonly published: { path: string; url: string }[] = [];
   readonly methods: string[] = [];
+  photoCount = 2;
+  photo = PHOTO;
   private pending = ['OLX', 'VINTED'];
   private server!: Server;
 
@@ -39,10 +41,10 @@ export class FakeBackend {
         return send(200, JSON.stringify(items));
       }
       if (pathname === '/api/export/items/1') {
-        return send(200, JSON.stringify(payload(searchParams.get('target')!)));
+        return send(200, JSON.stringify(payload(searchParams.get('target')!, this.photoCount)));
       }
       if (pathname.startsWith('/api/export/items/1/photos/')) {
-        return send(200, PHOTO, 'image/png');
+        return send(200, this.photo, 'image/png');
       }
       return send(404);
     });
@@ -56,7 +58,7 @@ export class FakeBackend {
   }
 }
 
-const payload = (marketplace: string) => ({
+const payload = (marketplace: string, photoCount: number) => ({
   itemId: '1',
   marketplace,
   title: 'Kurtka <b>zimowa</b>',
@@ -70,8 +72,8 @@ const payload = (marketplace: string) => ({
   ],
   categoryPath: ['Moda', 'Kurtki'],
   categoryAlternatives: [],
-  photos: [
-    { fileName: 'photo-1.jpg', url: '/api/export/items/1/photos/a' },
-    { fileName: 'photo-2.jpg', url: '/api/export/items/1/photos/b' },
-  ],
+  photos: Array.from({ length: photoCount }, (_, i) => ({
+    fileName: `photo-${i + 1}.jpg`,
+    url: `/api/export/items/1/photos/${i + 1}`,
+  })),
 });
