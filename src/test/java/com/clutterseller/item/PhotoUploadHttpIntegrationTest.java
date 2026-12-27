@@ -10,7 +10,9 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.Base64;
 
+import com.clutterseller.ApiClientConfiguration;
 import com.clutterseller.TestcontainersConfiguration;
 import com.clutterseller.photo.TestImages;
 import org.junit.jupiter.api.Test;
@@ -80,6 +82,9 @@ class PhotoUploadHttpIntegrationTest {
 		body.writeBytes(("\r\n--" + BOUNDARY + "--\r\n").getBytes(StandardCharsets.UTF_8));
 
 		HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/items"))
+				.header("Authorization", "Basic " + Base64.getEncoder().encodeToString(
+						(ApiClientConfiguration.USERNAME + ":" + ApiClientConfiguration.PASSWORD).getBytes()))
+				.header("X-Requested-With", "XMLHttpRequest")
 				.header("Content-Type", "multipart/form-data; boundary=" + BOUNDARY)
 				.timeout(Duration.ofSeconds(30))
 				.POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray()))

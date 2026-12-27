@@ -1,4 +1,7 @@
 # Loaded on top of the main application.yml (classpath:/config/ has higher precedence than classpath:/).
 clutter:
+  security:
+    username: clutter
+    password: test-password
   photos:
     storage-dir: target/test-photos

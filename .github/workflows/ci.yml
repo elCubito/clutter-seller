@@ -23,3 +23,20 @@ jobs:
       # Integration tests use Testcontainers; Docker is preinstalled on ubuntu-latest.
       - name: Build and test
         run: ./mvnw -B verify
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # Uses the application built above and the dependencies installed for it.
+      - name: End-to-end tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-report
+          path: frontend/playwright-report
