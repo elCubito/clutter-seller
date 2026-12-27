@@ -2,7 +2,8 @@ import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { errorMessage } from '../core/error-message';
-import { ItemsApi, thumbnailUrl } from '../core/items-api';
+import { isWaitingForAi, ItemsApi, thumbnailUrl } from '../core/items-api';
+import { reloadWhile } from '../core/reload-while';
 import { StatusBadge } from './status-badge';
 
 @Component({
@@ -26,7 +27,7 @@ import { StatusBadge } from './status-badge';
                   <img [src]="thumbnailUrl(item.id, photoId)" alt="" loading="lazy" />
                 }
                 <span class="text">
-                  <strong>{{ item.note || 'Bez notatki' }}</strong>
+                  <strong>{{ item.title || item.note || 'Bez notatki' }}</strong>
                   <app-status-badge [status]="item.status" />
                   <span class="muted">
                     {{ item.createdAt | date: 'd MMM y, HH:mm' }} · zdjęcia: {{ item.photoCount }}
@@ -89,6 +90,11 @@ import { StatusBadge } from './status-badge';
 })
 export class ItemList {
   protected readonly items = inject(ItemsApi).list();
+
+  constructor() {
+    reloadWhile(this.items, (items) => items.some((item) => isWaitingForAi(item.status)));
+  }
+
   protected readonly errorMessage = errorMessage;
   protected readonly thumbnailUrl = thumbnailUrl;
 }

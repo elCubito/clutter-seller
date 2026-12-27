@@ -14,7 +14,7 @@ describe('ItemPage', () => {
     fixture.componentRef.setInput('id', '1');
     const item = (...ids: string[]) => ({
       id: '1',
-      status: 'NEW',
+      status: 'READY_FOR_REVIEW',
       note: null,
       createdAt: '2026-01-01T10:00:00Z',
       photos: ids.map((id, position) => ({ id, position, width: 1, height: 1 })),

@@ -15,12 +15,16 @@ test('adds an item from photos, reorders them and deletes the item', async ({ pa
   await expect(page.getByRole('status')).toContainText('Wysłano');
 
   await page.getByRole('link', { name: 'Przedmioty' }).click();
-  const row = page.getByRole('link', { name: note });
+  // AI replaces the note with a title sooner or later, so the newest item is found by its place.
+  const row = page.locator('app-item-list li a').first();
   await expect(row).toContainText('zdjęcia: 2');
   await expectAccessible(page);
   await row.click();
 
-  await expect(page.getByRole('heading', { name: note })).toBeVisible();
+  // Shows up by itself, without a reload.
+  await expect(page.getByRole('heading', { name: 'Kurtka zimowa Zara M' })).toBeVisible();
+  await expect(page.getByText('Mała plamka na rękawie.')).toBeVisible();
+  await expect(page.getByText(`Twoja notatka: ${note}`)).toBeVisible();
   await expectAccessible(page);
   const first = page.locator('app-photo-strip img').first();
   await expect.poll(() => first.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(400);
@@ -32,10 +36,11 @@ test('adds an item from photos, reorders them and deletes the item', async ({ pa
   await page.reload();
   await expect(first).toHaveAttribute('src', secondUrl!);
 
+  const itemApi = `/api${new URL(page.url()).pathname}`;
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Usuń przedmiot' }).click();
   await expect(page.getByRole('heading', { name: 'Przedmioty' })).toBeVisible();
-  await expect(page.getByRole('link', { name: note })).toHaveCount(0);
+  expect((await page.request.get(itemApi)).status()).toBe(404);
 });
 
 test('tells which photo was rejected and keeps the rest', async ({ page }) => {
