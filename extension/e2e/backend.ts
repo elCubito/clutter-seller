@@ -11,12 +11,15 @@ export class FakeBackend {
   readonly methods: string[] = [];
   photoCount = 2;
   photo = PHOTO;
+  /** While set, requests wait for it. */
+  hold: Promise<void> | null = null;
   private pending = ['OLX', 'VINTED'];
-  private server!: Server;
+  private server?: Server;
 
   async start(host = '127.0.0.1'): Promise<number> {
-    this.server = createServer(async (request, response) => {
+    const server = createServer(async (request, response) => {
       this.methods.push(request.method!);
+      await this.hold;
       const send = (status: number, body: string | Buffer = '', type = 'application/json') =>
         response.writeHead(status, { 'Content-Type': type }).end(body);
       if (request.headers.authorization !== AUTHORIZATION) {
@@ -48,13 +51,14 @@ export class FakeBackend {
       }
       return send(404);
     });
-    await new Promise<void>((resolve) => this.server.listen(0, host, resolve));
-    return (this.server.address() as AddressInfo).port;
+    this.server = server;
+    await new Promise<void>((resolve) => server.listen(0, host, resolve));
+    return (server.address() as AddressInfo).port;
   }
 
   stop(): void {
-    this.server.closeAllConnections();
-    this.server.close();
+    this.server?.closeAllConnections();
+    this.server?.close();
   }
 }
 

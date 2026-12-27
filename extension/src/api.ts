@@ -10,6 +10,11 @@ const REASONS: Record<string, string> = {
   DUPLICATE_URL: 'Ten link jest już przypisany do innego ogłoszenia.',
 };
 
+/** Without a limit, the browser waits minutes for an address where nothing answers. */
+const TIMEOUT_MS = 8_000;
+/** A photo is scaled when it is requested, which takes a while on the NAS. */
+const PHOTO_TIMEOUT_MS = 60_000;
+
 /**
  * Client of the backend. Runs only in the popup: with a permission for the host, an extension page may call a
  * plain HTTP server in the home network and needs no CORS headers, unlike a script in an HTTPS page.
@@ -28,7 +33,7 @@ export class Api {
     const photos: PhotoFile[] = [];
     // One by one: the server scales them anyway one at a time.
     for (const { fileName, url } of payload.photos) {
-      const photo = await this.request(url);
+      const photo = await this.request(url, {}, PHOTO_TIMEOUT_MS);
       photos.push({ fileName, base64: toBase64(new Uint8Array(await photo.arrayBuffer())) });
     }
     return { ...payload, photos };
@@ -42,7 +47,11 @@ export class Api {
     });
   }
 
-  private async request(path: string, init: RequestInit = {}): Promise<Response> {
+  private async request(
+    path: string,
+    init: RequestInit = {},
+    timeout = TIMEOUT_MS,
+  ): Promise<Response> {
     const { address, username, password } = this.settings;
     let response: Response;
     try {
@@ -51,6 +60,7 @@ export class Api {
         // Keeps the browser from showing its own login window or using a login remembered elsewhere.
         credentials: 'omit',
         redirect: 'error',
+        signal: AbortSignal.timeout(timeout),
         headers: {
           ...init.headers,
           Authorization: `Basic ${toBase64(new TextEncoder().encode(`${username}:${password}`))}`,

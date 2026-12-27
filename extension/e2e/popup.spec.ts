@@ -50,6 +50,9 @@ test('refuses pages that are not the form of the chosen marketplace', async ({
   address,
 }) => {
   const site = await context.newPage();
+  await popup.open(site);
+  await popup.configure(address);
+  await expect(popup.page.getByLabel('Przedmiot')).toBeVisible();
   for (const url of [
     'https://example.com/form',
     'https://www.vinted.pl/form',
@@ -57,9 +60,6 @@ test('refuses pages that are not the form of the chosen marketplace', async ({
   ]) {
     await site.goto(url);
     const page = await popup.open(site);
-    if (await page.getByLabel('Adres aplikacji').isVisible()) {
-      await popup.configure(address);
-    }
     await page.getByLabel('OLX', { exact: true }).check();
     await page.getByRole('button', { name: 'Przenieś dane' }).click();
     await expect(page.getByRole('status')).toContainText('Otwórz na tej karcie formularz');
@@ -113,4 +113,56 @@ test('passes many large photos to the page', async ({ context, popup, backend, a
     .args()[1]!
     .evaluate((data) => data.photos.map((photo: { base64: string }) => photo.base64.length));
   expect(lengths).toEqual(Array(20).fill(2_000_000));
+});
+
+test('lets the settings be corrected while the server does not answer', async ({
+  context,
+  popup,
+  backend,
+  address,
+}) => {
+  const site = await context.newPage();
+  const page = await popup.open(site);
+  await popup.configure(address);
+  await expect(page.getByLabel('Przedmiot')).toBeVisible();
+
+  let release = () => {};
+  backend.hold = new Promise((resolve) => (release = resolve));
+  await popup.open(site);
+  await expect(popup.page.getByRole('status')).toHaveText('Łączę…');
+  await popup.page.getByRole('button', { name: 'Ustawienia' }).click();
+  await expect(popup.page.getByLabel('Adres aplikacji')).toHaveValue(address);
+
+  // The late answer does not close the settings.
+  const answered = popup.page.waitForResponse(/export/);
+  release();
+  await answered;
+  await popup.page.waitForTimeout(200);
+  await expect(popup.page.getByLabel('Adres aplikacji')).toBeVisible();
+});
+
+test('locks the choice while data is being transferred', async ({
+  context,
+  popup,
+  backend,
+  address,
+}) => {
+  const site = await context.newPage();
+  await site.goto('https://www.olx.pl/form');
+  const page = await popup.open(site);
+  await popup.configure(address);
+  const button = page.getByRole('button', { name: 'Przenieś dane' });
+  await expect(button).toBeEnabled();
+
+  let release = () => {};
+  backend.hold = new Promise((resolve) => (release = resolve));
+  await button.click();
+  await expect(page.getByRole('status')).toHaveText('Pobieram zdjęcia…');
+  await expect(page.getByLabel('Przedmiot')).toBeDisabled();
+  await expect(page.getByLabel('Vinted')).toBeDisabled();
+  await expect(button).toBeDisabled();
+  release();
+
+  await expect(page.getByRole('status')).toContainText('Przeniesiono');
+  await expect(page.getByLabel('Vinted')).toBeEnabled();
 });

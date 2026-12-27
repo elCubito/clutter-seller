@@ -25,6 +25,7 @@ const main = element('main');
 const settingsForm = element<HTMLFormElement>('settings');
 const itemSelect = element<HTMLSelectElement>('item');
 const transferButton = element<HTMLButtonElement>('transfer');
+const openSettingsButton = element<HTMLButtonElement>('open-settings');
 const publicationForm = element<HTMLFormElement>('publication');
 const radios = Array.from(document.querySelectorAll<HTMLInputElement>('input[name=marketplace]'));
 
@@ -40,24 +41,43 @@ function show(text: string, isError = false): void {
   message.classList.toggle('error', isError);
 }
 
-/** Runs what the user has just asked for, with the buttons locked and failures shown. */
-async function perform(action: () => Promise<void>): Promise<void> {
-  const buttons = Array.from(document.querySelectorAll('button'), (button) => ({
-    button,
-    disabled: button.disabled,
-  }));
-  buttons.forEach(({ button }) => (button.disabled = true));
+/** The action in progress. A new one may start only when there is none or the current one can be abandoned. */
+let current: { abandonable: boolean } | null = null;
+
+/**
+ * Runs what the user has just asked for, with everything locked and failures shown.
+ *
+ * @param action gets a function that tells whether it was abandoned and should leave the popup alone
+ */
+async function perform(
+  action: (abandoned: () => boolean) => Promise<void>,
+  abandonable = false,
+): Promise<void> {
+  if (current && !current.abandonable) {
+    return;
+  }
+  const mine = { abandonable };
+  const abandoned = () => current !== mine;
+  current = mine;
   show('');
+  updateChoices();
   try {
-    await action();
+    await action(abandoned);
   } catch (error) {
     if (!(error instanceof ApiError)) {
       console.error(error);
     }
-    show(error instanceof ApiError ? error.message : 'Coś poszło nie tak. Spróbuj ponownie.', true);
+    if (!abandoned()) {
+      show(
+        error instanceof ApiError ? error.message : 'Coś poszło nie tak. Spróbuj ponownie.',
+        true,
+      );
+    }
   } finally {
-    buttons.forEach(({ button, disabled }) => (button.disabled = disabled));
-    updateChoices();
+    if (!abandoned()) {
+      current = null;
+      updateChoices();
+    }
   }
 }
 
@@ -71,9 +91,10 @@ const selectedItem = () => items.find((item) => item.id === itemSelect.value);
 const selectedMarketplace = () =>
   (radios.find((radio) => radio.checked)?.value ?? null) as Marketplace | null;
 
-/** Leaves only the marketplaces where the selected item still waits. */
+/** Leaves only the marketplaces where the selected item still waits, and nothing while an action is running. */
 function updateChoices(): void {
   const pending = selectedItem()?.pending ?? [];
+  const busy = current !== null;
   for (const radio of radios) {
     radio.disabled = !pending.includes(radio.value as Marketplace);
     radio.checked &&= !radio.disabled;
@@ -81,7 +102,11 @@ function updateChoices(): void {
   if (!selectedMarketplace() && pending.length === 1) {
     radios.find((radio) => radio.value === pending[0])!.checked = true;
   }
-  const ready = selectedMarketplace() !== null;
+  const ready = !busy && selectedMarketplace() !== null;
+  radios.forEach((radio) => (radio.disabled ||= busy));
+  itemSelect.disabled = busy;
+  settingsForm.querySelector('button')!.disabled = busy;
+  openSettingsButton.disabled = busy && !current?.abandonable;
   transferButton.disabled = !ready;
   publicationForm.querySelector('button')!.disabled = !ready;
 }
@@ -94,8 +119,12 @@ async function openSettings(settings: Settings | null): Promise<void> {
   main.hidden = true;
 }
 
-async function loadItems(): Promise<void> {
-  items = await api!.items();
+async function loadItems(abandoned: () => boolean): Promise<void> {
+  const loaded = await api!.items();
+  if (abandoned()) {
+    return;
+  }
+  items = loaded;
   const remembered = (await chrome.storage.local.get(SELECTED_ITEM))[SELECTED_ITEM];
   itemSelect.replaceChildren(
     ...items.map((item) => {
@@ -120,7 +149,7 @@ async function loadItems(): Promise<void> {
   }
 }
 
-async function start(): Promise<void> {
+async function start(abandoned: () => boolean): Promise<void> {
   const settings = await loadSettings();
   if (
     !settings ||
@@ -130,7 +159,22 @@ async function start(): Promise<void> {
     return;
   }
   api = new Api(settings);
-  await loadItems();
+  show('Łączę…');
+  await loadItems(abandoned);
+  if (!abandoned() && items.length > 0) {
+    show('');
+  }
+}
+
+/** Gives back access to addresses used before, so that only the current one stays allowed. */
+async function forgetOtherAddresses(address: string): Promise<void> {
+  const { origins = [] } = await chrome.permissions.getAll();
+  const unused = origins.filter((origin) => origin !== permissionPattern(address));
+  if (unused.length > 0) {
+    await chrome.permissions
+      .remove({ origins: unused })
+      .catch((error: unknown) => console.warn('Old permissions were not removed', error));
+  }
 }
 
 /** Starts the script in the page; nothing runs there before the user clicks. */
@@ -180,17 +224,18 @@ settingsForm.addEventListener('submit', (event) => {
   // Before anything asynchronous, because Chrome shows the question only in response to a click. Saving goes on
   // meanwhile, because the question may close the popup.
   const permission = chrome.permissions.request({ origins: [permissionPattern(address)] });
-  void perform(async () => {
+  void perform(async (abandoned) => {
     await saveSettings(settings);
     if (!(await permission)) {
       throw new ApiError('Bez zgody na dostęp do tego adresu rozszerzenie nie pobierze danych.');
     }
+    await forgetOtherAddresses(address);
     api = new Api(settings);
-    await loadItems();
+    await loadItems(abandoned);
   });
 });
 
-element('open-settings').addEventListener('click', () => {
+openSettingsButton.addEventListener('click', () => {
   void perform(async () => openSettings(await loadSettings()));
 });
 
@@ -211,11 +256,11 @@ publicationForm.addEventListener('submit', (event) => {
   if (!item || !marketplace) {
     return;
   }
-  void perform(async () => {
+  void perform(async (abandoned) => {
     await api!.publish(item.id, marketplace, field(publicationForm, 'url').value.trim());
-    await loadItems();
+    await loadItems(abandoned);
     show(`Oznaczono jako wystawione na ${MARKETPLACE_LABELS[marketplace]}.`);
   });
 });
 
-void perform(start);
+void perform(start, true);
