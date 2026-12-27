@@ -18,6 +18,23 @@ function Test-Docker {
     $LASTEXITCODE -eq 0
 }
 
+function Get-JavaVersion($jdk) {
+    $release = Join-Path $jdk "release"
+    if ((Test-Path (Join-Path $jdk "bin\javac.exe")) -and (Test-Path $release) -and
+        ((Get-Content $release -Raw) -match 'JAVA_VERSION="(\d+)')) { [int]$Matches[1] } else { 0 }
+}
+
+# IntelliJ and some installers do not tell Windows where they put Java.
+function Find-Java {
+    $candidates = @($env:JAVA_HOME)
+    $onPath = Get-Command javac.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($onPath) { $candidates += Split-Path (Split-Path $onPath.Source) }
+    $folders = "$env:USERPROFILE\.jdks", "$env:ProgramFiles\Java", "$env:ProgramFiles\Eclipse Adoptium", "$env:ProgramFiles\Microsoft"
+    $candidates += Get-ChildItem $folders -Directory -ErrorAction SilentlyContinue |
+        Sort-Object { Get-JavaVersion $_.FullName } -Descending | ForEach-Object FullName
+    $candidates | Where-Object { $_ -and (Get-JavaVersion $_) -ge 25 } | Select-Object -First 1
+}
+
 try {
     if (Test-App) {
         Start-Process $address
@@ -26,6 +43,9 @@ try {
     if (-not (Test-Path .env)) {
         throw "Brakuje pliku .env z hasłem. Zrób go z .env.example według README."
     }
+    $java = Find-Java
+    if (-not $java) { throw "Nie znaleziono Javy (JDK 25 lub nowszej). Zainstaluj ją, np. poleceniem: winget install EclipseAdoptium.Temurin.25.JDK" }
+    $env:JAVA_HOME = $java
     if (-not (Test-Docker)) {
         Write-Host "Uruchamiam Docker Desktop..."
         $docker = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
