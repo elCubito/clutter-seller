@@ -17,5 +17,5 @@ status=$(curl -sS -w '\n%{http_code}' -H "Authorization: Bearer ${token:-none}" 
   -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
   "https://ghcr.io/v2/$package/manifests/$tag" | tail -1)
 echo "Anonymous access to $package: HTTP $status"
-# The image exists, so a refusal means that it is private.
-[ "$status" = 401 ] || [ "$status" = 403 ]
+# The login above has seen the image, so a refusal means that it is private. The registry may also hide it with a 404.
+case $status in 401 | 403 | 404) exit 0 ;; *) exit 1 ;; esac
