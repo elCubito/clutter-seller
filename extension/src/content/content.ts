@@ -14,5 +14,5 @@ globalThis.clutterSeller ??= {
   transfer: (data) =>
     marketplaceOf(location.href) === data.marketplace
       ? filler.transfer(data)
-      : { recognized: false, fields: [] },
+      : { problem: 'NOT_THE_FORM', fields: [] },
 };

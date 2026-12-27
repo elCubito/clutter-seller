@@ -9,58 +9,75 @@ import type { FieldReport, TransferResult } from './report';
 
 const FORMS: Record<Marketplace, FormLabels> = { OLX: OLX_FORM, VINTED: VINTED_FORM };
 
+/** What has been put into the open form so far. */
+interface FilledForm {
+  itemId: string;
+  /** Tells this form from one opened later on the same page. */
+  titleField: FormControl;
+  controls: Map<string, { control: FormControl; value: string }>;
+  /** Null until the photos have been handed over. */
+  photosTaken: number | null;
+}
+
 /**
  * Fills in the open form. The fields for attributes often appear only after the user picks a category, so the data
- * may be transferred to the same form again: what has already been filled in is then left alone, together with
- * any corrections of the user, and photos are not added twice.
+ * may be transferred to the same form again: a field that already got the same value is then left alone, together
+ * with any correction of the user, and photos are not added twice.
  */
 export class FormFiller {
-  private last: { itemId: string; titleField: FormControl; filled: Set<string> } | null = null;
+  private filled: FilledForm | null = null;
 
   constructor(private readonly document: Document) {}
 
   transfer(data: TransferData): TransferResult {
-    const form = FORMS[data.marketplace];
-    const titleField = findByLabel(this.document, form.title);
-    const descriptionField = findByLabel(this.document, form.description);
+    const labels = FORMS[data.marketplace];
+    const titleField = findByLabel(this.document, labels.title);
+    const descriptionField = findByLabel(this.document, labels.description);
     if (!titleField || !descriptionField) {
-      return { recognized: false, fields: [] };
+      return { problem: 'NOT_THE_FORM', fields: [] };
     }
-    if (this.last?.itemId !== data.itemId || this.last.titleField !== titleField) {
-      this.last = { itemId: data.itemId, titleField, filled: new Set() };
+    if (this.filled?.titleField !== titleField) {
+      this.filled = { itemId: data.itemId, titleField, controls: new Map(), photosTaken: null };
+    } else if (this.filled.itemId !== data.itemId) {
+      // Photos and attributes of the other item cannot be reliably removed from outside.
+      return { problem: 'OTHER_ITEM', fields: [] };
     }
-    const { filled } = this.last;
+    const { controls } = this.filled;
+
     const report = (
       key: string,
       label: string,
+      control: FormControl | null,
       value: string,
-      fill: () => boolean,
-      note?: string,
+      shown = value,
     ): FieldReport => {
-      if (filled.has(key) || fill()) {
-        filled.add(key);
-        return { label, value, status: 'filled' };
+      const previous = controls.get(key);
+      const done = control && previous?.control === control && previous.value === value;
+      if (done || (control && fillControl(control, value))) {
+        controls.set(key, { control, value });
+        return { label, value: shown, status: 'filled' };
       }
-      return { label, value, status: 'manual', ...(note ? { note } : {}) };
+      return { label, value: shown, status: 'manual' };
     };
-    const choice = (key: string, label: string, labels: string[], value: string) =>
-      report(key, label, value, () => {
-        const control =
-          findRadio(this.document, labels, value) ?? findByExactLabel(this.document, labels);
-        return !!control && fillControl(control, value);
-      });
+    const choice = (key: string, label: string, groupLabels: string[], value: string) =>
+      report(
+        key,
+        label,
+        findRadio(this.document, groupLabels, value) ??
+          findByExactLabel(this.document, groupLabels),
+        value,
+      );
 
-    const price = findByExactLabel(this.document, form.price);
+    const price = findByExactLabel(this.document, labels.price);
     const fields: FieldReport[] = [
-      report('title', 'Tytuł', data.title, () => fillControl(titleField, data.title)),
-      report('description', 'Opis', data.description, () =>
-        fillControl(descriptionField, data.description),
-      ),
+      report('title', 'Tytuł', titleField, data.title),
+      report('description', 'Opis', descriptionField, data.description),
       report(
         'price',
         'Cena',
+        price,
+        price ? formatPrice(price, data.price) : '',
         data.price.toFixed(2).replace('.', ','),
-        () => !!price && fillControl(price, formatPrice(price, data.price)),
       ),
       {
         label: 'Kategoria',
@@ -68,30 +85,28 @@ export class FormFiller {
         status: 'manual',
         note: `Podpowiedź. Wybierz kategorię na ${MARKETPLACE_LABELS[data.marketplace]}, a gdy pojawią się nowe pola, przenieś dane jeszcze raz.`,
       },
-      choice('condition', 'Stan', form.condition, data.condition),
-      choice('packageSize', 'Paczka', form.packageSize, data.packageSize),
+      choice('condition', 'Stan', labels.condition, data.condition),
+      choice('packageSize', 'Paczka', labels.packageSize, data.packageSize),
       ...data.attributes.map(({ label, value }) =>
         choice(`attribute:${label}`, label, [label], value),
       ),
     ];
     // Last, because a form may redraw itself while it processes the photos.
-    fields.push(this.photos(data, filled));
-    return { recognized: true, fields };
+    fields.push(this.photos(data, this.filled));
+    return { problem: null, fields };
   }
 
-  private photos(data: TransferData, filled: Set<string>): FieldReport {
+  private photos(data: TransferData, filled: FilledForm): FieldReport {
     const label = 'Zdjęcia';
     const count = data.photos.length;
     const value = String(count);
-    if (filled.has('photos')) {
-      return { label, value, status: 'filled' };
+    if (filled.photosTaken === null) {
+      const taken = fillPhotos(this.document, data.photos.map(toFile));
+      // When there was no field for them, the next transfer may find it.
+      filled.photosTaken = taken > 0 ? taken : null;
     }
-    const taken = fillPhotos(this.document, data.photos.map(toFile));
-    if (taken > 0) {
-      // Also when only some fit: the next transfer would add the same ones again.
-      filled.add('photos');
-    }
-    return taken === count
+    const taken = filled.photosTaken ?? 0;
+    return taken >= count
       ? { label, value, status: 'filled', note: 'Sprawdź, czy pojawiły się wszystkie.' }
       : { label, value, status: 'manual', note: `Dodano ${taken} z ${count}.` };
   }

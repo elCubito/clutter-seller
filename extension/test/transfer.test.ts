@@ -83,15 +83,12 @@ it('does not put the size of clothes into the size of the parcel', () => {
   expect(result['Rozmiar']).toBe('manual');
 });
 
-it('keeps corrections when transferred again, but starts anew for another item', () => {
+it('keeps corrections when transferred again', () => {
   filler.transfer(data());
   field('title').value = 'Poprawiony';
 
   expect(statuses()['Tytuł']).toBe('filled');
   expect(field('title').value).toBe('Poprawiony');
-
-  filler.transfer(data({ itemId: '2', title: 'Inny' }));
-  expect(field('title').value).toBe('Inny');
 });
 
 it('starts anew when the form has been opened again', () => {
@@ -106,6 +103,44 @@ it('starts anew when the form has been opened again', () => {
 it('touches nothing on a page without the form', () => {
   document.body.innerHTML = '<input id="title" aria-label="Tytuł">';
 
-  expect(filler.transfer(data())).toEqual({ recognized: false, fields: [] });
+  expect(filler.transfer(data())).toEqual({ problem: 'NOT_THE_FORM', fields: [] });
   expect(field('title').value).toBe('');
 });
+
+it('does not mix two items in one form', () => {
+  filler.transfer(data());
+
+  expect(filler.transfer(data({ itemId: '2', title: 'Inny' }))).toEqual({
+    problem: 'OTHER_ITEM',
+    fields: [],
+  });
+  expect(field('title').value).toBe('Kurtka <b>zimowa</b>');
+});
+
+it('fills in a field again when the form has replaced it', () => {
+  filler.transfer(data());
+  field('brand').outerHTML = '<input id="brand" aria-label="Marka">';
+
+  expect(statuses()['Marka']).toBe('filled');
+  expect(field('brand').value).toBe('Zara');
+
+  field('brand').remove();
+  expect(statuses()['Marka']).toBe('manual');
+});
+
+it('passes on a value changed in the app', () => {
+  filler.transfer(data());
+
+  expect(statuses(data({ price: 60 }))['Cena']).toBe('filled');
+  expect(field('price').value).toBe('60');
+});
+
+it.each(['role="combobox"', 'aria-autocomplete="list"', 'aria-haspopup="listbox"', 'list="x"'])(
+  'leaves a dropdown with %s to the user',
+  (attribute) => {
+    field('brand').outerHTML = `<input id="brand" aria-label="Marka" ${attribute}>`;
+
+    expect(statuses()['Marka']).toBe('manual');
+    expect(field('brand').value).toBe('');
+  },
+);

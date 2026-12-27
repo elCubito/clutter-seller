@@ -258,7 +258,12 @@ async function transfer(): Promise<void> {
   show('Pobieram zdjęcia…');
   const data = await api!.transferData(item.id, marketplace);
   const result = await runInPage(tab.id, data);
-  if (!result.recognized) {
+  if (result.problem === 'OTHER_ITEM') {
+    throw new ApiError(
+      'Ten formularz zawiera już inny przedmiot. Odśwież stronę formularza i spróbuj ponownie.',
+    );
+  }
+  if (result.problem) {
     throw new ApiError(notAForm);
   }
   lastTransfer = { itemId: item.id, marketplace, fields: result.fields };

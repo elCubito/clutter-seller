@@ -13,8 +13,7 @@ export function fillControl(control: FormControl, value: string): boolean {
   if (control.type === 'radio') {
     return check(control as HTMLInputElement, value);
   }
-  if (control.readOnly || !isTextual(control)) {
-    // Custom dropdowns are often read-only inputs: text put there would look right but mean nothing.
+  if (control.readOnly || !isTextual(control) || isCustomDropdown(control)) {
     return false;
   }
   if (control.maxLength >= 0 && value.length > control.maxLength) {
@@ -58,6 +57,18 @@ export function fillPhotos(root: ParentNode, photos: readonly File[]): number {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   input.dispatchEvent(new Event('change', { bubbles: true }));
   return taken.length;
+}
+
+/** Text typed into a custom dropdown looks right but selects nothing. */
+function isCustomDropdown(control: FormControl): boolean {
+  const popup = control.getAttribute('aria-haspopup');
+  const autocomplete = control.getAttribute('aria-autocomplete');
+  return (
+    control.getAttribute('role') === 'combobox' ||
+    control.hasAttribute('list') ||
+    (popup !== null && popup !== 'false') ||
+    (autocomplete !== null && autocomplete !== 'none')
+  );
 }
 
 function isTextual(control: FormControl): boolean {

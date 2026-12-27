@@ -8,7 +8,7 @@ export interface FieldReport {
 }
 
 export interface TransferResult {
-  /** False when the page is not the form of the chosen marketplace; nothing was touched then. */
-  recognized: boolean;
+  /** Why nothing in the page was touched, null when the form has been filled in. */
+  problem: 'NOT_THE_FORM' | 'OTHER_ITEM' | null;
   fields: FieldReport[];
 }
