@@ -73,6 +73,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | APPROVED | READY_FOR_REVIEW | edycja po zatwierdzeniu |
 | APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy wystawione, ≥1 `ACTIVE` |
 | APPROVED | SOLD | **wyliczane**: sprzedane w jednym serwisie, zanim wystawiono w drugim |
+| APPROVED | ARCHIVED | **wyliczane**: ponowne zatwierdzenie bez niewystawionego serwisu, gdy drugie ogłoszenie jest zamknięte |
 | LISTED | SOLD | **wyliczane**: któreś ogłoszenie zamknięte jako `SOLD` |
 | LISTED | ARCHIVED | **wyliczane**: wszystkie ogłoszenia zamknięte, żadne jako `SOLD` |
 | ARCHIVED | LISTED | **wyliczane**: "Wznów" ogłoszenie |
@@ -90,6 +91,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | CLOSED | ACTIVE | "Wznów" z nowym linkiem i datą; tylko po `EXPIRED`/`WITHDRAWN` i gdy przedmiot nie jest `SOLD` |
 | CLOSED | ACTIVE | "Cofnij sprzedaż" (pomyłka); tylko po `SOLD`, link i `listedAt` bez zmian, dane zamknięcia wyczyszczone |
 
+- Ogłoszenia zmienia się tylko w przedmiocie zatwierdzonym; podczas edycji (`READY_FOR_REVIEW`) trzeba go najpierw zatwierdzić ponownie.
 - Ponowne zatwierdzenie po edycji może usunąć tylko ogłoszenia `PENDING`; wystawione i zamknięte zostają.
 - URL ogłoszenia: tylko `https`, domena serwisu (`olx.pl` / `vinted.pl` lub jej subdomena), unikalny w bazie.
 - "Do zamknięcia" jest wyliczane: ogłoszenia `ACTIVE` przedmiotu, który jest `SOLD`.

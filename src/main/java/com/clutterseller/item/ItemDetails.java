@@ -1,5 +1,6 @@
 package com.clutterseller.item;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -13,15 +14,20 @@ import com.clutterseller.photo.PhotoDetails;
 public record ItemDetails(UUID id, ItemStatus status, FailureReason failureReason, String note, Instant createdAt,
 		Instant updatedAt, List<PhotoDetails> photos, List<ListingDetails> listings) {
 
-	/** Presence on one marketplace; {@code listedAt} and {@code url} are null until published there. */
-	public record ListingDetails(Marketplace marketplace, boolean selected, Instant listedAt, String url) {
+	/**
+	 * Presence on one selected marketplace. {@code url} and {@code listedAt} are null until published there,
+	 * {@code closedAt} and {@code closeReason} until closed; {@code soldPrice} is in PLN and optional.
+	 */
+	public record ListingDetails(Marketplace marketplace, ListingStatus status, String url, Instant listedAt,
+			Instant closedAt, CloseReason closeReason, BigDecimal soldPrice) {
 	}
 
 	static ItemDetails of(Item item, List<PhotoDetails> photos) {
 		List<ListingDetails> listings = item.getListings().stream()
 				.sorted(Comparator.comparing(Listing::getMarketplace))
-				.map(listing -> new ListingDetails(listing.getMarketplace(), listing.isSelected(),
-						listing.getListedAt(), listing.getUrl()))
+				.map(listing -> new ListingDetails(listing.getMarketplace(), listing.getStatus(),
+						listing.getUrl(), listing.getListedAt(), listing.getClosedAt(), listing.getCloseReason(),
+						listing.getSoldPrice()))
 				.toList();
 		return new ItemDetails(item.getId(), item.getStatus(), item.getFailureReason().orElse(null),
 				item.getNote().orElse(null), item.getCreatedAt(), item.getUpdatedAt(), photos, listings);

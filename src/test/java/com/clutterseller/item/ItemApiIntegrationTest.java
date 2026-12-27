@@ -61,10 +61,7 @@ class ItemApiIntegrationTest {
 		assertThat(result).bodyJson().extractingPath("$.note").isEqualTo("Kurtka zimowa");
 		assertThat(result).bodyJson().extractingPath("$.photos[*].position").asArray().containsExactly(0, 1, 2);
 		assertThat(result).bodyJson().extractingPath("$.photos[*].width").asArray().containsExactly(100, 110, 120);
-		assertThat(result).bodyJson().extractingPath("$.listings[*].marketplace").asArray()
-				.containsExactly("OLX", "VINTED");
-		assertThat(result).bodyJson().extractingPath("$.listings[*].selected").asArray()
-				.containsExactly(false, false);
+		assertThat(result).bodyJson().extractingPath("$.listings").asArray().isEmpty();
 	}
 
 	@Test

@@ -1,11 +1,13 @@
 package com.clutterseller.item;
 
 import static com.clutterseller.item.ItemStatus.APPROVED;
+import static com.clutterseller.item.ItemStatus.ARCHIVED;
 import static com.clutterseller.item.ItemStatus.GENERATION_FAILED;
 import static com.clutterseller.item.ItemStatus.LISTED;
 import static com.clutterseller.item.ItemStatus.NEW;
 import static com.clutterseller.item.ItemStatus.PROCESSING;
 import static com.clutterseller.item.ItemStatus.READY_FOR_REVIEW;
+import static com.clutterseller.item.ItemStatus.SOLD;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,7 +35,14 @@ class ItemStatusTransitionsTest {
 			new Transition(READY_FOR_REVIEW, PROCESSING),
 			new Transition(READY_FOR_REVIEW, APPROVED),
 			new Transition(APPROVED, READY_FOR_REVIEW),
-			new Transition(APPROVED, LISTED));
+			new Transition(APPROVED, LISTED),
+			new Transition(APPROVED, SOLD),
+			new Transition(APPROVED, ARCHIVED),
+			new Transition(LISTED, SOLD),
+			new Transition(LISTED, ARCHIVED),
+			new Transition(ARCHIVED, LISTED),
+			new Transition(SOLD, LISTED),
+			new Transition(SOLD, APPROVED));
 
 	static Stream<Transition> allowed() {
 		return ALLOWED.stream();
@@ -75,11 +84,6 @@ class ItemStatusTransitionsTest {
 	}
 
 	@Test
-	void listedIsTerminal() {
-		assertThat(ItemStatusTransitions.allowedTargets(LISTED)).isEmpty();
-	}
-
-	@Test
 	void allowedTargetsCannotBeModified() {
 		Set<ItemStatus> targets = ItemStatusTransitions.allowedTargets(NEW);
 
@@ -96,9 +100,9 @@ class ItemStatusTransitionsTest {
 
 	@Test
 	void tableCoversEveryPairExactlyOnce() {
-		// Guards the test itself: 6 x 6 = 36 pairs, 8 allowed, 28 disallowed (including X -> X).
-		assertThat(allowed().count() + disallowed().count()).isEqualTo(36);
-		assertThat(disallowed().count()).isEqualTo(28);
+		// Guards the test itself: 8 x 8 = 64 pairs, 15 allowed, 49 disallowed (including X -> X).
+		assertThat(allowed().count() + disallowed().count()).isEqualTo(64);
+		assertThat(disallowed().count()).isEqualTo(49);
 	}
 
 	private static Stream<Transition> allPairs() {
