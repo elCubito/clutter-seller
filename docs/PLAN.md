@@ -103,7 +103,8 @@ Zastępuje etapy 7–8 (własne rozszerzenie), jeśli sprawdzi się na obu serwi
 - Przycisk "Wystaw na OLX": aplikacja uruchamia Claude Code z dostępem do Chrome, który wypełnia formularz i zostawia go do sprawdzenia; granice w CLAUDE.md
 - Limity i stany OLX z prawdziwego formularza
 - Uruchamianie aplikacji ikoną na Windows
-- Potem: Vinted (`prompts/form-vinted.md`, limity i stany z formularza), usunięcie `extension/`
+- Vinted (`prompts/form-vinted.md`): formularz nie podaje limitów, więc zostają ostrożne wartości; rozmiar przesyłki wybiera właściciel
+- Gdy Vinted sprawdzi się w praktyce: usunięcie `extension/`
 **Gotowe:** testy z fake procesem i na lokalnej atrapie formularza; właściciel wystawił przyciskiem prawdziwy przedmiot.
 
 ## Wersja 2 (później)

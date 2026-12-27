@@ -7,11 +7,11 @@ A private, single-user app for quickly listing used items for sale.
    and package size.
 3. AI searches the web for similar offers; the app computes price statistics and suggests a price.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
-5. One click makes Claude fill in the "add listing" form of OLX in your Chrome. A human always clicks "Publish".
+5. One click makes Claude fill in the "add listing" form of OLX or Vinted in your Chrome. A human always clicks "Publish".
 6. "Moje ogłoszenia" shows what is listed, what has been sold and what still has to be closed on the other service.
 
-> **Status:** filling in the form works for OLX. Vinted has to be filled in by hand for now. The older extension in
-> `extension/` does not recognize the current form of OLX and is not developed any more. See
+> **Status:** filling in the form has been used on the real OLX. For Vinted it is new and has been tried only on a local
+> imitation of its form. The older extension in `extension/` does not recognize the current form of OLX and is not developed any more. See
 > [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Installing
@@ -44,7 +44,7 @@ powershell -ExecutionPolicy Bypass -File scripts\windows\create-shortcut.ps1
 ### Claude in Chrome
 
 Needed for filling in the forms. Install the [Claude extension](https://claude.ai/chrome), log in with the same account
-as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is not enough), and log in to OLX.
+as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is not enough), and log in to OLX and Vinted.
 
 ### The older extension (optional)
 
@@ -69,9 +69,9 @@ Install it in Chrome:
 - **Phone:** **+ Nowy**, take photos, add a note about things a photo does not show (size, defects), send. The first
   photo is the main one.
 - **PC:** open the item, correct the description and the price, choose the services, **Zatwierdź do wystawienia**.
-- **Listing on OLX:** click **Wystaw na OLX** in the item. A new tab opens in Chrome and the form fills in, which takes
-  1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish yourself. The app lists what
-  needs your attention.
+- **Listing:** click **Wystaw na OLX** or **Wystaw na Vinted** in the item. A new tab opens in Chrome and the form
+  fills in, which takes 1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish
+  yourself. The app lists what needs your attention.
 - **After publishing:** paste the link in the item and click **Oznacz jako wystawione**.
 - **After a sale:** open the item, choose where it was sold, enter the final price and click **Zapisz sprzedaż** (or use
   **Sprzedane** in "Moje ogłoszenia"). If the item is also listed on the other service, it moves to
@@ -167,7 +167,7 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `POST`, `DELETE` | `/api/items/{id}/approval` | Approve for `{"marketplaces": ["OLX", "VINTED"]}`; take back for editing |
 | `POST` | `/api/items/{id}/listings/{marketplace}/publication` | Published: `{"url"}` |
 | `PUT` | `…/url` | Correct the link: `{"url"}` |
-| `GET`, `POST` | `…/form` | State of filling in the form in Chrome; start it (`OLX` only) |
+| `GET`, `POST` | `…/form` | State of filling in the form in Chrome; start it |
 | `POST`, `DELETE` | `…/sale` | Sold: `{"price"}` (optional); undo |
 | `POST` | `…/closure`, `…/resumption` | Closed: `{"reason": "EXPIRED"}` or `"WITHDRAWN"`; listed again: `{"url"}` |
 | `GET` | `/api/listings` | "Moje ogłoszenia": `view`, `marketplace`, `title` |

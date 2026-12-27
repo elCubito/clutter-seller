@@ -1,7 +1,7 @@
 # Saving the forms of OLX and Vinted
 
-> Needed only for Vinted, or if the old extension in `extension/` is ever developed again. The values of OLX have already
-> been read from its form, and Claude in Chrome fills it in without a saved copy.
+> Needed only if the old extension in `extension/` is ever developed again. Claude in Chrome fills in both forms without
+> a saved copy.
 
 The extension finds fields by their labels. The labels in `extension/src/content/forms/` and the limits and names in
 `clutter.marketplaces` (`src/main/resources/application.yml`) are, except for OLX, assumptions until checked against the

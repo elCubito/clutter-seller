@@ -14,6 +14,7 @@ import com.clutterseller.ai.AiException;
 import com.clutterseller.ai.FormFiller;
 import com.clutterseller.ai.ListingForm;
 import com.clutterseller.item.FailureReason;
+import com.clutterseller.item.Marketplace;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -28,8 +29,8 @@ class ClaudeCodeFormFiller implements FormFiller {
 	private static final String SYSTEM_PROMPT = "You operate the browser of the owner carefully and do exactly what "
 			+ "the task allows, nothing more.";
 
-	/** The form of OLX has this many places. */
-	private static final int MAX_PHOTOS = 8;
+	/** How many photos the forms take. */
+	private static final Map<Marketplace, Integer> MAX_PHOTOS = Map.of(Marketplace.OLX, 8, Marketplace.VINTED, 20);
 
 	private final ClaudeCodeRunner runner;
 
@@ -44,7 +45,7 @@ class ClaudeCodeFormFiller implements FormFiller {
 
 	@Override
 	public Result fill(ListingForm form) {
-		List<byte[]> photos = form.photos().stream().limit(MAX_PHOTOS).toList();
+		List<byte[]> photos = form.photos().stream().limit(MAX_PHOTOS.get(form.marketplace())).toList();
 		PromptTemplate prompt = PromptTemplate
 				.load("form-" + form.marketplace().name().toLowerCase(Locale.ROOT) + ".md");
 		JsonNode output = runner.runInBrowser(SYSTEM_PROMPT, directory -> prompt.fill(Map.of(
