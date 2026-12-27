@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 
 const AUTHORIZATION = `Basic ${Buffer.from('clutter:secret').toString('base64')}`;
 const PHOTO = readFileSync('public/icons/icon-128.png');
+export const PHOTO_SIZE = PHOTO.length;
 
 /** Stands in for the backend. Like the real one, it knows nothing about CORS. */
 export class FakeBackend {

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import { findByLabel } from '../src/content/fields';
+import { findByExactLabel, findByLabel } from '../src/content/fields';
 
 const id = (labels: string[]) => findByLabel(document, labels)?.id ?? null;
 
@@ -43,4 +43,10 @@ it('skips controls that cannot be filled in', () => {
     <input type="hidden" aria-label="Tytuł"><input disabled aria-label="Tytuł">`;
 
   expect(id(['Tytuł'])).toBeNull();
+});
+
+it('can insist on the whole label', () => {
+  document.body.innerHTML = '<input aria-label="Cena wysyłki">';
+
+  expect(findByExactLabel(document, ['Cena'])).toBeNull();
 });
