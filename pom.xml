@@ -202,6 +202,10 @@
 				<artifactId>maven-surefire-plugin</artifactId>
 				<configuration>
 					<argLine>-javaagent:${org.mockito:mockito-core:jar}</argLine>
+					<environmentVariables>
+						<!-- ClaudeCodeTest checks that this does not reach the AI process -->
+						<CLUTTER_TEST_SECRET>secret</CLUTTER_TEST_SECRET>
+					</environmentVariables>
 				</configuration>
 			</plugin>
 		</plugins>

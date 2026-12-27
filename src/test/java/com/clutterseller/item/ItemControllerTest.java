@@ -26,6 +26,9 @@ class ItemControllerTest {
 	@MockitoBean
 	private ItemService itemService;
 
+	@MockitoBean
+	private GenerationService generationService;
+
 	@Test
 	void concurrentChangeIsConflict() {
 		UUID id = UUID.randomUUID();

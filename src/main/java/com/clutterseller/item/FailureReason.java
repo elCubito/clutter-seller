@@ -5,8 +5,15 @@ package com.clutterseller.item;
  */
 public enum FailureReason {
 
+	/** AI answered, but not with a usable draft. */
 	INVALID_OUTPUT,
+
 	TIMEOUT,
-	RATE_LIMITED
+
+	/** Usage limit of the subscription; retried automatically after a while. */
+	RATE_LIMITED,
+
+	/** AI could not be asked at all: missing or expired login, no connection, service outage. */
+	UNAVAILABLE
 
 }

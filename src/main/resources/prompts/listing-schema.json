@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "description", "condition", "packageSize", "attributes", "categories", "searchPhrases"],
+  "properties": {
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "condition": {
+      "enum": ["NEW_WITH_TAGS", "NEW_WITHOUT_TAGS", "VERY_GOOD", "GOOD", "SATISFACTORY", "DAMAGED"]
+    },
+    "packageSize": { "enum": ["SMALL", "MEDIUM", "LARGE"] },
+    "attributes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "value"],
+        "properties": { "label": { "type": "string" }, "value": { "type": "string" } }
+      }
+    },
+    "categories": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["olx", "vinted"],
+      "properties": {
+        "olx": { "$ref": "#/$defs/category" },
+        "vinted": { "$ref": "#/$defs/category" }
+      }
+    },
+    "searchPhrases": { "type": "array", "items": { "type": "string" } }
+  },
+  "$defs": {
+    "category": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "alternatives"],
+      "properties": {
+        "path": { "type": "array", "items": { "type": "string" } },
+        "alternatives": { "type": "array", "items": { "type": "array", "items": { "type": "string" } } }
+      }
+    }
+  }
+}

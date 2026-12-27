@@ -9,14 +9,15 @@ import com.clutterseller.photo.PhotoDetails;
 /**
  * An item on the list.
  *
+ * @param title null until AI generates a draft
  * @param mainPhotoId photo at position 0
  */
-public record ItemSummary(UUID id, ItemStatus status, String note, Instant createdAt, int photoCount,
-		UUID mainPhotoId) {
+public record ItemSummary(UUID id, ItemStatus status, String title, String note, Instant createdAt,
+		int photoCount, UUID mainPhotoId) {
 
 	static ItemSummary of(Item item, List<PhotoDetails> photos) {
-		return new ItemSummary(item.getId(), item.getStatus(), item.getNote().orElse(null), item.getCreatedAt(),
-				photos.size(), photos.isEmpty() ? null : photos.getFirst().id());
+		return new ItemSummary(item.getId(), item.getStatus(), item.getDraft().map(Draft::title).orElse(null),
+				item.getNote().orElse(null), item.getCreatedAt(), photos.size(), photos.isEmpty() ? null : photos.getFirst().id());
 	}
 
 }
