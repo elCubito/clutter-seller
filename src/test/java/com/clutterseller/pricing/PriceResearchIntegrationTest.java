@@ -59,7 +59,6 @@ class PriceResearchIntegrationTest {
 
 	@Test
 	void showsStatisticsOfFoundOffers() {
-		assertThat(mvc.post().uri("/api/items/{id}/prices", itemId)).hasStatus(HttpStatus.ACCEPTED);
 		assertThat(prices.next()).contains(new PriceJob(itemId, Drafts.JACKET));
 
 		prices.complete(itemId, List.of(EXPENSIVE, CHEAP));
@@ -75,7 +74,6 @@ class PriceResearchIntegrationTest {
 
 	@Test
 	void nothingFoundIsAlsoAResult() {
-		prices.request(itemId);
 		prices.complete(itemId, List.of());
 
 		PriceDetails details = prices.find(itemId).orElseThrow();
@@ -86,8 +84,8 @@ class PriceResearchIntegrationTest {
 	}
 
 	@Test
-	void hasNoContentBeforeFirstRequest() {
-		assertThat(mvc.get().uri("/api/items/{id}/prices", itemId)).hasStatus(HttpStatus.NO_CONTENT);
+	void hasNoContentBeforeFirstDraft() {
+		assertThat(mvc.get().uri("/api/items/{id}/prices", createItem())).hasStatus(HttpStatus.NO_CONTENT);
 	}
 
 	@Test
@@ -97,10 +95,22 @@ class PriceResearchIntegrationTest {
 	}
 
 	@Test
-	void failureKeepsEarlierOffers() {
-		prices.request(itemId);
+	void newDraftDropsOffersFoundForThePreviousOne() {
 		prices.complete(itemId, List.of(CHEAP));
-		prices.request(itemId);
+		generation.request(itemId);
+		generation.startNext();
+		generation.complete(itemId, Drafts.JACKET);
+
+		PriceDetails details = prices.find(itemId).orElseThrow();
+
+		assertThat(details.status()).isEqualTo(PriceResearchStatus.PENDING);
+		assertThat(details.offers()).isEmpty();
+	}
+
+	@Test
+	void failedRepetitionKeepsEarlierOffers() {
+		prices.complete(itemId, List.of(CHEAP));
+		assertThat(mvc.post().uri("/api/items/{id}/prices", itemId)).hasStatus(HttpStatus.ACCEPTED);
 		prices.fail(itemId, FailureReason.TIMEOUT);
 
 		PriceDetails details = prices.find(itemId).orElseThrow();
@@ -111,7 +121,6 @@ class PriceResearchIntegrationTest {
 
 	@Test
 	void retriesOnlyAfterUsageLimit() {
-		prices.request(itemId);
 		prices.fail(itemId, FailureReason.UNAVAILABLE);
 		prices.retryRateLimited(Duration.ZERO);
 		assertThat(prices.next()).isEmpty();
@@ -125,8 +134,6 @@ class PriceResearchIntegrationTest {
 
 	@Test
 	void disappearsWithTheItem() {
-		prices.request(itemId);
-
 		itemService.delete(itemId);
 
 		assertThat(prices.next()).isEmpty();

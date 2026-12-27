@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import com.clutterseller.photo.PhotoDetails;
 import com.clutterseller.photo.PhotoService;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,11 +26,14 @@ public class GenerationService {
 
 	private final PhotoService photoService;
 
+	private final ApplicationEventPublisher events;
+
 	private final Clock clock;
 
-	GenerationService(ItemRepository items, PhotoService photoService, Clock clock) {
+	GenerationService(ItemRepository items, PhotoService photoService, ApplicationEventPublisher events, Clock clock) {
 		this.items = items;
 		this.photoService = photoService;
+		this.events = events;
 		this.clock = clock;
 	}
 
@@ -54,7 +58,10 @@ public class GenerationService {
 	/** Stores the result; does nothing when the item was deleted in the meantime. */
 	@Transactional
 	public void complete(UUID itemId, Draft draft) {
-		items.findById(itemId).ifPresent(item -> item.completeGeneration(draft, clock.instant()));
+		items.findById(itemId).ifPresent(item -> {
+			item.completeGeneration(draft, clock.instant());
+			events.publishEvent(new DraftGenerated(itemId));
+		});
 	}
 
 	/** Records a failure; does nothing when the item was deleted in the meantime. */

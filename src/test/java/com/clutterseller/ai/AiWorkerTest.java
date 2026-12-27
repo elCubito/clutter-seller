@@ -19,7 +19,6 @@ import com.clutterseller.item.Drafts;
 import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.GenerationService;
 import com.clutterseller.item.GenerationService.GenerationJob;
-import com.clutterseller.item.ItemNotFoundException;
 import com.clutterseller.photo.PhotoService;
 import com.clutterseller.photo.PhotoVariant;
 import com.clutterseller.pricing.Offer;
@@ -68,18 +67,7 @@ class AiWorkerTest {
 
 		verify(generation).retryRateLimited(Duration.ofMinutes(30));
 		verify(generation).complete(ITEM, Drafts.JACKET);
-		verify(prices).request(ITEM);
 		verify(prices, never()).next();
-	}
-
-	@Test
-	void itemDeletedDuringGenerationIsNotAFailure() {
-		when(generator.generate(any(), any())).thenReturn(Drafts.JACKET);
-		doThrow(new ItemNotFoundException(ITEM)).when(prices).request(ITEM);
-
-		worker.processNext();
-
-		verify(generation, never()).fail(any(), any());
 	}
 
 	@Test
@@ -113,7 +101,6 @@ class AiWorkerTest {
 		worker.processNext();
 
 		verify(generation).fail(ITEM, FailureReason.RATE_LIMITED);
-		verify(prices, never()).request(any());
 	}
 
 	@Test

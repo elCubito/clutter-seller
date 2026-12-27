@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, inject, input, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../core/error-message';
 import { ItemsApi } from '../core/items-api';
@@ -18,7 +18,7 @@ const SHOWN_OFFERS = 5;
       @if (error() || prices.error()) {
         <p class="notice error" role="alert">{{ error() || errorMessage(prices.error()) }}</p>
       }
-      @if (prices.hasValue() && prices.value(); as details) {
+      @if (details(); as details) {
         @if (details.status === 'PENDING') {
           <p role="status">AI szuka podobnych ofert. Możesz w tym czasie sprawdzić opis.</p>
         } @else if (details.failureReason; as reason) {
@@ -68,9 +68,11 @@ const SHOWN_OFFERS = 5;
           }
         }
       }
-      @if (prices.value()?.status !== 'PENDING' && !prices.isLoading()) {
+      @if (prices.error()) {
+        <button type="button" (click)="prices.reload()">Wczytaj ponownie</button>
+      } @else if (!prices.isLoading() && details()?.status !== 'PENDING') {
         <button type="button" [disabled]="busy()" (click)="search()">
-          {{ prices.value() ? 'Sprawdź ceny ponownie' : 'Sprawdź ceny' }}
+          {{ details() ? 'Sprawdź ceny ponownie' : 'Sprawdź ceny' }}
         </button>
       }
     </section>
@@ -99,6 +101,10 @@ export class PriceCard {
   readonly itemId = input.required<string>();
 
   protected readonly prices = this.api.prices(this.itemId);
+  /** Reading the value of a failed resource throws. */
+  protected readonly details = computed(() =>
+    this.prices.hasValue() ? this.prices.value() : null,
+  );
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly showAll = signal(false);
@@ -107,7 +113,13 @@ export class PriceCard {
   protected readonly errorMessage = errorMessage;
 
   constructor() {
-    autoReload(this.prices, (prices) => (prices?.status === 'PENDING' ? 3_000 : null));
+    autoReload(this.prices, (prices) => {
+      if (prices?.status === 'PENDING') {
+        return 3_000;
+      }
+      // The server tries again by itself, but not soon.
+      return prices?.failureReason === 'RATE_LIMITED' ? 60_000 : null;
+    });
   }
 
   protected search(): void {

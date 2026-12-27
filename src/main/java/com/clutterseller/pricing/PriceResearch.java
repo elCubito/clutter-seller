@@ -57,7 +57,13 @@ class PriceResearch {
 		request(now);
 	}
 
-	/** Queues the search; offers found before stay until there are new ones. */
+	/** Queues the search for a new draft. Offers found for the previous one may be of a different thing. */
+	void restart(Instant now) {
+		request(now);
+		this.offers = List.of();
+	}
+
+	/** Queues the search again; offers found before stay until there are new ones. */
 	final void request(Instant now) {
 		change(PriceResearchStatus.PENDING, null, now);
 	}

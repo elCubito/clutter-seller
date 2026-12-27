@@ -58,6 +58,15 @@ class PriceStatisticsTest {
 	}
 
 	@Test
+	void repeatedPriceDoesNotMakeSimilarOnesOutliers() {
+		PriceStatistics statistics = of("90", "100", "100", "100", "110", "5000");
+
+		assertThat(statistics.rejected()).isEqualTo(1);
+		assertThat(statistics.min()).isEqualTo("90.00");
+		assertThat(statistics.max()).isEqualTo("110.00");
+	}
+
+	@Test
 	void threePricesAreTooFewForOutliers() {
 		assertThat(of("10", "11", "1000").rejected()).isZero();
 	}

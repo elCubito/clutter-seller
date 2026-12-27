@@ -8,9 +8,12 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.clutterseller.item.Draft;
+import com.clutterseller.item.DraftGenerated;
 import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.ItemService;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -39,7 +42,7 @@ public class PriceResearchService {
 	}
 
 	/**
-	 * Queues a search for offers similar to an item.
+	 * Queues another search for offers similar to an item, on request of the owner.
 	 * @throws com.clutterseller.item.ItemNotFoundException when there is no such item
 	 * @throws MissingDraftException when it is not known yet what to search for
 	 */
@@ -50,6 +53,14 @@ public class PriceResearchService {
 		}
 		researches.findById(itemId).ifPresentOrElse(research -> research.request(clock.instant()),
 				() -> researches.save(new PriceResearch(itemId, clock.instant())));
+	}
+
+	/** Synchronous, so the search is queued in the same transaction that stores the draft. */
+	@EventListener
+	@Transactional(propagation = Propagation.MANDATORY)
+	public void searchForNewDraft(DraftGenerated event) {
+		researches.findById(event.itemId()).ifPresentOrElse(research -> research.restart(clock.instant()),
+				() -> researches.save(new PriceResearch(event.itemId(), clock.instant())));
 	}
 
 	/** Returns the longest waiting search. It stays in the queue until its result is reported. */

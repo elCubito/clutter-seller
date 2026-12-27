@@ -19,6 +19,9 @@ public record PriceStatistics(int count, int rejected, BigDecimal min, BigDecima
 
 	private static final BigDecimal OUTLIER_RANGE = new BigDecimal("1.5");
 
+	/** Part of the median. Without it, many equal prices would make every other one an outlier. */
+	private static final BigDecimal MIN_OUTLIER_MARGIN = new BigDecimal("0.25");
+
 	private static final BigDecimal SMALL_PRICE = new BigDecimal("50");
 
 	/**
@@ -52,7 +55,8 @@ public record PriceStatistics(int count, int rejected, BigDecimal min, BigDecima
 		}
 		BigDecimal lower = quantile(sorted, "0.25");
 		BigDecimal upper = quantile(sorted, "0.75");
-		BigDecimal margin = upper.subtract(lower).multiply(OUTLIER_RANGE);
+		BigDecimal margin = upper.subtract(lower).multiply(OUTLIER_RANGE)
+				.max(quantile(sorted, "0.5").multiply(MIN_OUTLIER_MARGIN));
 		return sorted.stream()
 				.filter(price -> price.compareTo(lower.subtract(margin)) >= 0
 						&& price.compareTo(upper.add(margin)) <= 0)

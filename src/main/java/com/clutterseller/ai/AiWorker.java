@@ -7,7 +7,6 @@ import java.util.function.Consumer;
 import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.GenerationService;
 import com.clutterseller.item.GenerationService.GenerationJob;
-import com.clutterseller.item.ItemNotFoundException;
 import com.clutterseller.photo.PhotoService;
 import com.clutterseller.photo.PhotoVariant;
 import com.clutterseller.pricing.PriceResearchService;
@@ -61,25 +60,13 @@ class AiWorker {
 	}
 
 	private void generate(GenerationJob job) {
-		boolean ready = run("Draft", job.itemId(), () -> {
+		run("Draft", job.itemId(), () -> {
 			List<Resource> photos = job.photoIds().stream()
 					.limit(properties.maxPhotos())
 					.map(photoId -> photoService.load(job.itemId(), photoId, PhotoVariant.FULL))
 					.toList();
 			generationService.complete(job.itemId(), generator.generate(job.note(), photos));
 		}, reason -> generationService.fail(job.itemId(), reason));
-		if (ready) {
-			requestPrices(job.itemId());
-		}
-	}
-
-	private void requestPrices(UUID itemId) {
-		try {
-			priceService.request(itemId);
-		}
-		catch (ItemNotFoundException e) {
-			log.info("Item {} was deleted in the meantime", itemId);
-		}
 	}
 
 	private void findPrices(PriceJob job) {
@@ -88,19 +75,17 @@ class AiWorker {
 				reason -> priceService.fail(job.itemId(), reason));
 	}
 
-	/** Returns whether the work succeeded. */
-	private static boolean run(String name, UUID itemId, Runnable work, Consumer<FailureReason> onFailure) {
+	private static void run(String name, UUID itemId, Runnable work, Consumer<FailureReason> onFailure) {
 		log.info("{} of item {} started", name, itemId);
 		try {
 			work.run();
 			log.info("{} of item {} is ready", name, itemId);
-			return true;
 		}
 		catch (AiException e) {
 			if (Thread.currentThread().isInterrupted()) {
 				// The application is shutting down. The job stays in the queue and is taken again after the start.
 				log.info("{} of item {} was interrupted", name, itemId);
-				return false;
+				return;
 			}
 			log.warn("{} of item {} failed: {}", name, itemId, e.getMessage(), e.getCause());
 			onFailure.accept(e.reason());
@@ -110,7 +95,6 @@ class AiWorker {
 			log.error("{} of item {} failed unexpectedly", name, itemId, e);
 			onFailure.accept(FailureReason.UNAVAILABLE);
 		}
-		return false;
 	}
 
 }
