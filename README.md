@@ -8,7 +8,7 @@ A private, single-user app for quickly listing used items for sale.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
 5. A custom Chrome extension fills in the "add listing" form on the open OLX/Vinted page. A human always clicks "Publish".
 
-> **Status:** Stage 3 – AI writes a draft of the listing from the photos. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
+> **Status:** Stage 4 – AI writes a draft of the listing and looks up prices of similar offers. See [docs/PLAN.md](docs/PLAN.md) for the roadmap.
 
 ## Tech stack
 

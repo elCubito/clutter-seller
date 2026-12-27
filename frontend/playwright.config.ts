@@ -3,9 +3,9 @@ import { defineConfig, devices } from '@playwright/test';
 
 const port = 18080;
 
-// The fake AI from the backend tests; it always answers with the same jacket.
+// The fake AI from the backend tests; it always answers with the same jacket and offers.
 const testClasses = resolve('../target/test-classes').replaceAll('\\', '/');
-const fakeClaude = `java,-cp,${testClasses},com.clutterseller.ai.claudecode.FakeClaude,listing`;
+const fakeClaude = `java,-cp,${testClasses},com.clutterseller.ai.claudecode.FakeClaude,all`;
 
 /** End-to-end tests of the built app with a real backend and a throwaway database. Build first: ./mvnw package */
 export default defineConfig({

@@ -74,6 +74,31 @@ export interface ItemDetails {
   photos: Photo[];
 }
 
+export interface Offer {
+  title: string;
+  price: number;
+  condition: string | null;
+  source: string;
+  url: string;
+}
+
+export interface PriceDetails {
+  status: 'PENDING' | 'DONE' | 'FAILED';
+  failureReason: FailureReason | null;
+  statistics: {
+    count: number;
+    rejected: number;
+    min: number;
+    max: number;
+    average: number;
+    median: number;
+    lowerQuartile: number;
+    upperQuartile: number;
+  } | null;
+  suggestedPrice: number | null;
+  offers: Offer[];
+}
+
 const ITEMS = '/api/items';
 
 export const photoUrl = (itemId: string, photoId: string) => `${ITEMS}/${itemId}/photos/${photoId}`;
@@ -92,6 +117,16 @@ export class ItemsApi {
   /** Call in an injection context; loads again when the id changes. */
   details(id: () => string) {
     return httpResource<ItemDetails>(() => `${ITEMS}/${id()}`);
+  }
+
+  /** Call in an injection context. The value is null when nobody has asked for prices of the item yet. */
+  prices(id: () => string) {
+    return httpResource<PriceDetails | null>(() => `${ITEMS}/${id()}/prices`);
+  }
+
+  /** Asks AI to look for similar offers. */
+  findPrices(id: string): Observable<void> {
+    return this.http.post<void>(`${ITEMS}/${id}/prices`, null);
   }
 
   create(photos: File[], note: string): Observable<ItemDetails> {

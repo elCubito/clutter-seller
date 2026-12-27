@@ -1,4 +1,4 @@
-import { ItemCondition, Marketplace, PackageSize } from './items-api';
+import { FailureReason, ItemCondition, Marketplace, PackageSize } from './items-api';
 
 export const CONDITION_LABELS: Record<ItemCondition, string> = {
   NEW_WITH_TAGS: 'Nowy z metką',
@@ -18,3 +18,12 @@ export const PACKAGE_LABELS: Record<PackageSize, string> = {
 export const MARKETPLACES: readonly Marketplace[] = ['OLX', 'VINTED'];
 
 export const MARKETPLACE_LABELS: Record<Marketplace, string> = { OLX: 'OLX', VINTED: 'Vinted' };
+
+export const AI_FAILURES: Record<FailureReason, string> = {
+  INVALID_OUTPUT: 'AI nie przygotowało poprawnej odpowiedzi. Spróbuj ponownie.',
+  TIMEOUT: 'AI nie zdążyło odpowiedzieć. Spróbuj ponownie.',
+  RATE_LIMITED:
+    'Wyczerpany limit subskrypcji Claude. Aplikacja sama spróbuje ponownie za jakiś czas.',
+  UNAVAILABLE:
+    'Nie można połączyć się z AI. Sprawdź internet i token CLAUDE_CODE_OAUTH_TOKEN, potem spróbuj ponownie.',
+};

@@ -32,7 +32,7 @@ class ApplicationIntegrationTest {
 
 	@Test
 	void flywayAppliesAllMigrations() {
-		assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("4");
+		assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("5");
 	}
 
 }
