@@ -5,10 +5,7 @@ import java.time.Duration;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import com.clutterseller.item.Draft;
 import com.clutterseller.item.DraftGenerated;
@@ -87,10 +84,18 @@ public class PriceResearchService {
 		});
 	}
 
-	/** Records a failure; does nothing when the item was deleted in the meantime. */
+	/**
+	 * Records a failure; does nothing when the item was deleted in the meantime. After a usage limit the search is repeated,
+	 * otherwise the owner has to set the price.
+	 */
 	@Transactional
 	public void fail(UUID itemId, FailureReason reason) {
-		researches.findById(itemId).ifPresent(research -> research.fail(reason, clock.instant()));
+		researches.findById(itemId).ifPresent(research -> {
+			research.fail(reason, clock.instant());
+			if (reason != FailureReason.RATE_LIMITED) {
+				itemService.approveAsWanted(itemId, null);
+			}
+		});
 	}
 
 	/** Queues again the searches that hit a usage limit at least {@code delay} ago. */
@@ -98,15 +103,6 @@ public class PriceResearchService {
 	public void retryRateLimited(Duration delay) {
 		researches.findByFailureReasonAndUpdatedAtBefore(FailureReason.RATE_LIMITED, clock.instant().minus(delay))
 				.forEach(research -> research.request(clock.instant()));
-	}
-
-	/** Items whose price is still being looked for, also those waiting for the usage limit to end. */
-	@Transactional(readOnly = true)
-	public Set<UUID> findUnfinished() {
-		return Stream.concat(researches.findByStatus(PriceResearchStatus.PENDING).stream(),
-				researches.findByFailureReason(FailureReason.RATE_LIMITED).stream())
-				.map(PriceResearch::getItemId)
-				.collect(Collectors.toUnmodifiableSet());
 	}
 
 	/** Returns what was found; empty when nobody has asked for prices of this item yet. */

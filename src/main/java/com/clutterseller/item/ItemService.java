@@ -123,12 +123,19 @@ public class ItemService {
 		}
 	}
 
+	/** The item will wait for the approval of the owner, even if they wanted it to be listed without one at first. */
+	@Transactional
+	public void leaveToOwner(UUID id) {
+		find(id).leaveToOwner(clock.instant());
+	}
+
 	/**
 	 * Takes an approved item back for editing.
 	 */
 	@Transactional
 	public void reopen(UUID id) {
 		find(id).reopen(clock.instant());
+		events.publishEvent(new ItemWithdrawn(id));
 	}
 
 	@Transactional
@@ -141,6 +148,7 @@ public class ItemService {
 	public void delete(UUID id) {
 		items.delete(find(id));
 		photoService.deleteFilesAfterCommit(id);
+		events.publishEvent(new ItemWithdrawn(id));
 	}
 
 	private Item find(UUID id) {

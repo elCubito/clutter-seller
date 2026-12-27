@@ -144,6 +144,7 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `GET`, `POST` | `/api/items/{id}/prices` | Price statistics; look prices up again |
 | `PUT` | `/api/items/{id}/draft` | Save the draft and the price: `{"version", "draft", "price"}` |
 | `POST`, `DELETE` | `/api/items/{id}/approval` | Approve for `{"marketplaces": ["OLX", "VINTED"]}`; take back for editing |
+| `DELETE` | `/api/items/{id}/automatic-approval` | Review an item sent with `marketplaces` after all |
 | `POST` | `/api/items/{id}/listings/{marketplace}/publication` | Published: `{"url"}` |
 | `PUT` | `…/url` | Correct the link: `{"url"}` |
 | `GET`, `POST`, `DELETE` | `…/form` | State of filling in the form in Chrome; queue it; stop it |

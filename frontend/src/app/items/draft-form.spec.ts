@@ -34,6 +34,7 @@ const item = (overrides: Partial<ItemDetails> = {}): ItemDetails => ({
   photos: [],
   listings: [],
   wantedMarketplaces: [],
+  approvedAutomatically: false,
   ...overrides,
 });
 

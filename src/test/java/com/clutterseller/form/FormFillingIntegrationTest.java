@@ -39,6 +39,8 @@ import com.clutterseller.pricing.Offer;
 import com.clutterseller.pricing.PriceResearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -248,6 +250,88 @@ class FormFillingIntegrationTest {
 		itemService.approve(id, Set.of(Marketplace.VINTED));
 		assertThat(status(id, "vinted")).bodyJson().extractingPath("$.status").isEqualTo("OUTDATED");
 		verify(filler, times(2)).fill(any());
+	}
+
+	@Test
+	void restartAlsoHoldsBackItemsStillBeingPrepared() {
+		UUID id = wantedItem(Drafts.JACKET);
+
+		service.restore();
+		prices.complete(id, List.of(OFFER));
+
+		assertThat(status(id, "olx")).bodyJson().isLenientlyEqualTo("{\"status\":\"QUEUED\",\"paused\":true}");
+		verify(filler, never()).fill(any());
+	}
+
+	@Test
+	void askingForOneFormDoesNotSetOthersGoing() {
+		UUID preparing = wantedItem(Drafts.JACKET);
+		UUID id = approvedItem(Drafts.JACKET);
+		service.pause();
+
+		start(id, "olx");
+		prices.complete(preparing, List.of(OFFER));
+
+		assertThat(status(id, "olx")).bodyJson().isLenientlyEqualTo("{\"status\":\"QUEUED\",\"paused\":true}");
+		assertThat(status(preparing, "olx")).bodyJson().extractingPath("$.status").isEqualTo("QUEUED");
+		verify(filler, never()).fill(any());
+	}
+
+	@ParameterizedTest
+	@ValueSource(booleans = { true, false })
+	void takingTheItemBackOrDeletingItStopsItsForm(boolean delete) throws InterruptedException {
+		UUID id = approvedItem(Drafts.JACKET);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch interrupted = new CountDownLatch(1);
+		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted));
+		start(id, "olx");
+		start(id, "vinted");
+		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+		if (delete) {
+			itemService.delete(id);
+		}
+		else {
+			itemService.reopen(id);
+		}
+
+		assertThat(interrupted.await(5, TimeUnit.SECONDS)).isTrue();
+		verify(filler).fill(any());
+	}
+
+	@Test
+	void ownerCanReviewWantedItemAfterAll() {
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		UUID id = wantedItem(Drafts.JACKET);
+
+		assertThat(mvc.delete().uri("/api/items/{id}/automatic-approval", id)).hasStatus(HttpStatus.NO_CONTENT);
+		prices.complete(id, List.of(OFFER));
+
+		assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.READY_FOR_REVIEW);
+		edit(id, Drafts.JACKET, 60);
+		itemService.approve(id, Set.of(Marketplace.OLX, Marketplace.VINTED));
+		awaitStatus(id, "vinted", "FILLED");
+		assertThat(mvc.delete().uri("/api/items/{id}/automatic-approval", id)).hasStatus(HttpStatus.CONFLICT);
+	}
+
+	@Test
+	void usageLimitIsNotADecisionOfTheOwner() {
+		UUID id = itemService.create(null, Set.of(Marketplace.OLX), List.of(new ByteArrayResource(TestImages.jpeg(20, 10))))
+				.id();
+		generation.startNext();
+		generation.fail(id, FailureReason.RATE_LIMITED);
+		UUID noDraft = itemService.create(null, Set.of(Marketplace.OLX),
+				List.of(new ByteArrayResource(TestImages.jpeg(20, 10)))).id();
+		generation.startNext();
+		generation.fail(noDraft, FailureReason.INVALID_OUTPUT);
+		UUID noPrice = wantedItem(Drafts.JACKET);
+		prices.fail(noPrice, FailureReason.TIMEOUT);
+
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().satisfies(json -> {
+			assertThat(json).extractingPath("$.preparing").isEqualTo(1);
+			assertThat(json).extractingPath("$.toDecide[*].itemId").asArray()
+					.containsExactlyInAnyOrder(noDraft.toString(), noPrice.toString());
+		});
 	}
 
 	@Test

@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -27,11 +26,11 @@ import com.clutterseller.item.ItemDetails;
 import com.clutterseller.item.ItemService;
 import com.clutterseller.item.ItemStatus;
 import com.clutterseller.item.ItemSummary;
+import com.clutterseller.item.ItemWithdrawn;
 import com.clutterseller.item.ListingPublished;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
 import com.clutterseller.photo.PhotoService;
-import com.clutterseller.pricing.PriceResearchService;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -65,8 +64,6 @@ class FormFillingService {
 
 	private final ItemService itemService;
 
-	private final PriceResearchService priceService;
-
 	private final PhotoService photoService;
 
 	private final MarketplaceProperties marketplaces;
@@ -92,12 +89,11 @@ class FormFillingService {
 	private boolean shuttingDown;
 
 	FormFillingService(FormFiller filler, FormJobRepository jobs, ItemService itemService,
-			PriceResearchService priceService, PhotoService photoService, MarketplaceProperties marketplaces,
+			PhotoService photoService, MarketplaceProperties marketplaces,
 			FormProperties properties, PlatformTransactionManager transactionManager, Clock clock) {
 		this.filler = filler;
 		this.jobs = jobs;
 		this.itemService = itemService;
-		this.priceService = priceService;
 		this.photoService = photoService;
 		this.marketplaces = marketplaces;
 		this.properties = properties;
@@ -107,12 +103,15 @@ class FormFillingService {
 		this.clock = clock;
 	}
 
-	/** Waiting forms wait on until the owner says so, because they may not expect the browser to start working. */
+	/**
+	 * Forms wait on until the owner says so, because they may not expect the browser to start working. That includes forms
+	 * of items that AI still prepares.
+	 */
 	@EventListener(ApplicationReadyEvent.class)
 	synchronized void restore() {
 		transaction.executeWithoutResult(status -> {
 			jobs.findByStatus(Status.RUNNING).forEach(FormJob::stop);
-			if (jobs.existsByStatus(Status.QUEUED)) {
+			if (isAnythingWaiting()) {
 				pause = Pause.RESTART;
 			}
 		});
@@ -138,20 +137,20 @@ class FormFillingService {
 						.map(item -> toForm(item, job)))
 				.toList();
 
-		Set<UUID> unfinishedPrices = priceService.findUnfinished();
 		int preparing = 0;
 		List<ItemToDecide> toDecide = new ArrayList<>();
 		for (ItemSummary item : itemService.findAll()) {
 			if (item.wantedMarketplaces().isEmpty()) {
 				continue;
 			}
-			boolean decide = item.status() == ItemStatus.GENERATION_FAILED
-					|| (item.status() == ItemStatus.READY_FOR_REVIEW && !unfinishedPrices.contains(item.id()));
-			if (decide) {
-				toDecide.add(new ItemToDecide(item.id(), item.title(), item.note(), item.mainPhotoId()));
+			// After a usage limit the application tries again by itself.
+			boolean failed = item.status() == ItemStatus.GENERATION_FAILED
+					&& item.failureReason() != FailureReason.RATE_LIMITED;
+			if (item.approvedAutomatically() && !failed) {
+				preparing++;
 			}
 			else {
-				preparing++;
+				toDecide.add(new ItemToDecide(item.id(), item.title(), item.note(), item.mainPhotoId()));
 			}
 		}
 		List<Marketplace> supported = Stream.of(Marketplace.values()).filter(properties::supports).toList();
@@ -174,7 +173,7 @@ class FormFillingService {
 			throw new FormFillingException(Reason.TEXT_TOO_SHORT, "The title or description is too short for " + marketplace);
 		}
 		transaction.executeWithoutResult(status -> {
-			if (!jobs.existsByStatus(Status.QUEUED)) {
+			if (!isAnythingWaiting()) {
 				// There is nothing else that this could set going unexpectedly.
 				unpause();
 			}
@@ -198,6 +197,12 @@ class FormFillingService {
 			}
 		}));
 		runNext();
+	}
+
+	/** Whether forms would be filled in without any further click, now or once AI has prepared their items. */
+	private boolean isAnythingWaiting() {
+		return jobs.existsByStatus(Status.QUEUED)
+				|| itemService.findAll().stream().anyMatch(ItemSummary::approvedAutomatically);
 	}
 
 	private FormJob queue(UUID itemId, Marketplace marketplace) {
@@ -224,6 +229,13 @@ class FormFillingService {
 		transaction.executeWithoutResult(
 				status -> jobs.findByItemIdAndMarketplace(event.itemId(), event.marketplace()).ifPresent(jobs::delete));
 		interrupt(event.itemId(), event.marketplace());
+	}
+
+	@TransactionalEventListener
+	synchronized void stopWithdrawn(ItemWithdrawn event) {
+		for (Marketplace marketplace : Marketplace.values()) {
+			stop(event.itemId(), marketplace);
+		}
 	}
 
 	/** Stops the form that is being filled in and starts no other until {@link #resume}. */

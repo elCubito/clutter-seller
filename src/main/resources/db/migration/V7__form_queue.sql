@@ -2,7 +2,9 @@
 
 -- Marketplaces chosen when the photos were sent, e.g. 'OLX,VINTED'. Emptied by the approval.
 ALTER TABLE item
-    ADD COLUMN wanted_marketplaces varchar(64) NOT NULL DEFAULT '';
+    ADD COLUMN wanted_marketplaces varchar(64) NOT NULL DEFAULT '',
+    -- The owner has to approve the item, because something is missing or because they want to.
+    ADD COLUMN left_to_owner boolean NOT NULL DEFAULT false;
 
 -- Forms waiting to be filled in by Claude in Chrome, being filled in, or waiting for the owner to publish them.
 CREATE TABLE form_filling (

@@ -88,6 +88,13 @@ class ItemController {
 		itemService.approve(id, approval.marketplaces());
 	}
 
+	/** The owner wants to review an item that would be approved automatically. */
+	@DeleteMapping("/{id}/automatic-approval")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void leaveToOwner(@PathVariable UUID id) {
+		itemService.leaveToOwner(id);
+	}
+
 	/** Takes the item back for editing. */
 	@DeleteMapping("/{id}/approval")
 	@ResponseStatus(HttpStatus.NO_CONTENT)

@@ -46,8 +46,8 @@ export function refreshDelay(status: ItemStatus): number | null {
 }
 
 /** Like `refreshDelay`, but also waits for the approval that follows by itself once the price is known. */
-export const itemRefreshDelay = (item: Pick<ItemSummary, 'status' | 'wantedMarketplaces'>) =>
-  item.status === 'READY_FOR_REVIEW' && item.wantedMarketplaces.length > 0
+export const itemRefreshDelay = (item: Pick<ItemSummary, 'status' | 'approvedAutomatically'>) =>
+  item.status === 'READY_FOR_REVIEW' && item.approvedAutomatically
     ? 5_000
     : refreshDelay(item.status);
 
@@ -58,8 +58,10 @@ export interface ItemSummary {
   title: string | null;
   price: number | null;
   note: string | null;
-  /** Where the item will be listed without a review; empty after the approval. */
+  /** Their forms will be filled in right after the approval; empty after it. */
   wantedMarketplaces: Marketplace[];
+  /** The approval will not wait for the user. */
+  approvedAutomatically: boolean;
   createdAt: string;
   photoCount: number;
   mainPhotoId: string | null;
@@ -99,8 +101,10 @@ export interface ItemDetails {
   note: string | null;
   draft: Draft | null;
   price: number | null;
-  /** Where the item will be listed without a review; empty after the approval. */
+  /** Their forms will be filled in right after the approval; empty after it. */
   wantedMarketplaces: Marketplace[];
+  /** The approval will not wait for the user. */
+  approvedAutomatically: boolean;
   createdAt: string;
   updatedAt: string;
   photos: Photo[];
@@ -205,6 +209,11 @@ export class ItemsApi {
 
   approve(id: string, marketplaces: Marketplace[]): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/approval`, { marketplaces });
+  }
+
+  /** The user wants to review an item that would be approved automatically. */
+  leaveToUser(id: string): Observable<void> {
+    return this.http.delete<void>(`${ITEMS}/${id}/automatic-approval`);
   }
 
   /** Takes an approved item back for editing. */

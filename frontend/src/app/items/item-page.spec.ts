@@ -38,4 +38,50 @@ describe('ItemPage', () => {
     await fixture.whenStable();
     expect(enabledMoves()).toHaveLength(4);
   });
+
+  it('shows an item to be approved automatically read-only until the user steps in', async () => {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(ItemPage);
+    fixture.componentRef.setInput('id', '1');
+    const load = async (approvedAutomatically: boolean) => {
+      fixture.detectChanges();
+      http.expectOne({ method: 'GET', url: '/api/items/1' }).flush({
+        id: '1',
+        version: 1,
+        status: 'READY_FOR_REVIEW',
+        note: null,
+        price: null,
+        createdAt: '2026-01-01T10:00:00Z',
+        photos: [],
+        listings: [],
+        wantedMarketplaces: ['OLX'],
+        approvedAutomatically,
+        draft: {
+          title: 'Kurtka',
+          description: 'Ciepła.',
+          condition: 'GOOD',
+          packageSize: 'SMALL',
+          attributes: {},
+          categories: {},
+          searchPhrases: [],
+        },
+      });
+      await Promise.resolve();
+      fixture.detectChanges();
+    };
+    await load(true);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('app-draft-form')).toBeNull();
+
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent!.includes('Najpierw sam sprawdzę'))!
+      .click();
+    http.expectOne({ method: 'DELETE', url: '/api/items/1/automatic-approval' }).flush(null);
+    await load(false);
+
+    expect(element.querySelector('app-draft-form')).not.toBeNull();
+  });
 });

@@ -73,21 +73,34 @@ import { StatusBadge } from './status-badge';
         </section>
 
         @if (current.status === 'READY_FOR_REVIEW') {
-          @if (current.wantedMarketplaces.length > 0) {
+          @if (current.approvedAutomatically) {
+            <div class="notice" role="status">
+              <p>
+                Gdy tylko będzie znana cena, formularze ({{ names(current.wantedMarketplaces) }})
+                zaczną wypełniać się same.
+              </p>
+              <button type="button" [disabled]="locked()" (click)="leaveToUser()">
+                Najpierw sam sprawdzę
+              </button>
+            </div>
+          } @else if (current.wantedMarketplaces.length > 0) {
             <p class="notice" role="status">
-              Gdy tylko będzie znana cena, formularze ({{ names(current.wantedMarketplaces) }})
-              zaczną wypełniać się same. Jeśli cena się nie znajdzie albo tytuł lub opis jest za
-              krótki, uzupełnij je tutaj i zatwierdź.
+              Sprawdź opis i cenę. Po zatwierdzeniu formularze wypełnią się same.
             </p>
           }
           <app-price-card [itemId]="current.id" (suggested)="suggestedPrice.set($event)" />
-          <app-draft-form
-            [item]="current"
-            [limits]="limits.hasValue() ? limits.value() : []"
-            [suggestedPrice]="suggestedPrice()"
-            [busy]="locked()"
-            (submitted)="review($event)"
-          />
+          @if (current.approvedAutomatically) {
+            <!-- Changes made now could come too late. -->
+            <app-draft-view [draft]="current.draft!" />
+          } @else {
+            <app-draft-form
+              [item]="current"
+              [limits]="limits.hasValue() ? limits.value() : []"
+              [suggestedPrice]="suggestedPrice()"
+              [busy]="locked()"
+              (submitted)="review($event)"
+            />
+          }
         } @else if (current.draft; as draft) {
           @if (current.listings.length > 0) {
             <app-listings-panel
@@ -178,10 +191,7 @@ export class ItemPage {
   private deleted = false;
 
   constructor() {
-    autoReload(this.item, (item) =>
-      // Reloading could replace the form together with changes that are not saved yet.
-      this.form()?.dirty ? null : itemRefreshDelay(item),
-    );
+    autoReload(this.item, itemRefreshDelay);
   }
 
   /** Used by the router. */
@@ -214,6 +224,10 @@ export class ItemPage {
         this.item.reload();
       },
     );
+  }
+
+  protected leaveToUser(): void {
+    this.run(this.api.leaveToUser(this.id()), () => this.item.reload());
   }
 
   protected reopen(): void {

@@ -78,6 +78,10 @@ public class Item {
 	@Column(name = "wanted_marketplaces", nullable = false, length = 64)
 	private Set<Marketplace> wantedMarketplaces = Set.of();
 
+	/** The item will not be approved in the name of the owner, even if they wanted that at first. */
+	@Column(name = "left_to_owner", nullable = false)
+	private boolean leftToOwner;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -210,20 +214,40 @@ public class Item {
 
 	/**
 	 * Approves the item in the name of the owner, who chose the marketplaces when sending the photos. Does nothing when
-	 * they chose none, or when the owner has to decide: there is no price or a text is too short for a marketplace.
+	 * they chose none. Leaves the item to the owner when there is no price or a text is too short for a marketplace.
 	 * @param suggestedPrice used when the owner has not set a price; null when unknown
 	 * @return where the item was approved; empty when it was not
 	 */
 	Set<Marketplace> approveAsWanted(BigDecimal suggestedPrice, MarketplaceProperties properties, Instant now) {
-		if (wantedMarketplaces.isEmpty() || status != ItemStatus.READY_FOR_REVIEW
-				|| (price == null && suggestedPrice == null)
+		if (!isApprovedAutomatically() || status != ItemStatus.READY_FOR_REVIEW) {
+			return Set.of();
+		}
+		if ((price == null && suggestedPrice == null)
 				|| !wantedMarketplaces.stream().allMatch(marketplace -> properties.form(marketplace).accepts(draft))) {
+			leaveToOwner(now);
 			return Set.of();
 		}
 		if (price == null) {
 			edit(draft, suggestedPrice, now);
 		}
 		return approve(wantedMarketplaces, now);
+	}
+
+	/**
+	 * From now on only the owner can approve the item. The marketplaces they wanted stay chosen.
+	 * @throws IllegalStatusTransitionException when the item is already approved
+	 */
+	void leaveToOwner(Instant now) {
+		if (AFTER_APPROVAL.contains(status)) {
+			throw new IllegalStatusTransitionException(status, ItemStatus.READY_FOR_REVIEW);
+		}
+		this.leftToOwner = true;
+		this.updatedAt = Objects.requireNonNull(now);
+	}
+
+	/** Whether the item will be approved without the owner once its draft and price are known. */
+	boolean isApprovedAutomatically() {
+		return !wantedMarketplaces.isEmpty() && !leftToOwner;
 	}
 
 	/**

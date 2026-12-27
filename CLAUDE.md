@@ -70,7 +70,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | PROCESSING | GENERATION_FAILED | błąd JSON / timeout / limit |
 | GENERATION_FAILED | PROCESSING | ponowienie (ręczne; dla RATE_LIMITED także automatyczne później) |
 | READY_FOR_REVIEW | PROCESSING | "Wygeneruj ponownie" |
-| READY_FOR_REVIEW | APPROVED | zatwierdzenie z min. jednym wybranym serwisem; samo po wycenie, jeśli właściciel wybrał serwisy przy wysyłaniu, cena jest znana, a tytuł i opis mają wymaganą długość |
+| READY_FOR_REVIEW | APPROVED | zatwierdzenie z min. jednym wybranym serwisem; samo po wycenie, jeśli właściciel wybrał serwisy przy wysyłaniu, cena jest znana, a tytuł i opis mają wymaganą długość; inaczej czeka na właściciela |
 | APPROVED | READY_FOR_REVIEW | edycja po zatwierdzeniu |
 | APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy wystawione, ≥1 `ACTIVE` |
 | APPROVED | SOLD | **wyliczane**: sprzedane w jednym serwisie, zanim wystawiono w drugim |
