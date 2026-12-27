@@ -31,3 +31,25 @@ clutter:
     password: ${CLUTTER_PASSWORD:}
   photos:
     storage-dir: ./data/photos
+
+  ai:
+    enabled: true
+    poll-interval: 2s
+    rate-limit-retry-delay: 30m
+    max-photos: 10
+    claude-code:
+      command: claude
+      oauth-token: ${CLAUDE_CODE_OAUTH_TOKEN:}
+      model: ${CLUTTER_AI_MODEL:sonnet}
+      timeout: 5m
+      max-turns: 30
+
+  # Placeholders on the safe side, NOT read from the real forms yet. Stages 7 and 8 replace them with the values
+  # found in the saved HTML of the forms.
+  marketplaces:
+    olx:
+      title-max-length: 50
+      description-max-length: 2000
+    vinted:
+      title-max-length: 50
+      description-max-length: 2000

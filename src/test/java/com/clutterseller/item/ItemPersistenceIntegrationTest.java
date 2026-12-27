@@ -78,7 +78,7 @@ class ItemPersistenceIntegrationTest {
 		UUID id = saveApproved(Set.of(OLX, VINTED));
 
 		change(id, item -> {
-			item.transitionTo(ItemStatus.READY_FOR_REVIEW, NOW);
+			item.reopen(NOW);
 			item.approve(Set.of(VINTED), NOW);
 		});
 
@@ -138,9 +138,11 @@ class ItemPersistenceIntegrationTest {
 		String reason = status == ItemStatus.GENERATION_FAILED ? FailureReason.TIMEOUT.name() : null;
 
 		int inserted = jdbc.sql("""
-				INSERT INTO item (id, version, status, failure_reason, created_at, updated_at)
-				VALUES (gen_random_uuid(), 0, ?, ?, now(), now())
-				""").param(status.name()).param(reason).update();
+				INSERT INTO item (id, version, status, failure_reason, draft, created_at, updated_at)
+				VALUES (gen_random_uuid(), 0, ?, ?, ?, now(), now())
+				""").param(status.name()).param(reason)
+				// Readable by other tests that share the database.
+				.param(new DraftConverter().convertToDatabaseColumn(Drafts.JACKET)).update();
 
 		assertThat(inserted).isEqualTo(1);
 	}
@@ -150,7 +152,7 @@ class ItemPersistenceIntegrationTest {
 		UUID id = items.save(new Item(null, NOW)).getId();
 		change(id, item -> {
 			item.transitionTo(ItemStatus.PROCESSING, NOW);
-			item.transitionTo(ItemStatus.READY_FOR_REVIEW, NOW);
+			item.completeGeneration(Drafts.JACKET, NOW);
 			item.approve(marketplaces, NOW);
 		});
 		return id;

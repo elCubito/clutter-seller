@@ -206,7 +206,7 @@ class ItemListingsTest {
 	void approvingAgainDropsOnlyUnpublishedListings() {
 		Item item = approved(OLX, VINTED);
 		item.recordListing(OLX, OLX_URL, T1);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+		item.reopen(T1);
 
 		item.approve(Set.of(), T2);
 
@@ -220,7 +220,7 @@ class ItemListingsTest {
 		Item item = approved(OLX, VINTED);
 		item.recordListing(OLX, OLX_URL, T1);
 		item.closeListing(OLX, CloseReason.EXPIRED, T1);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+		item.reopen(T1);
 
 		item.approve(Set.of(VINTED), T2);
 
@@ -232,7 +232,7 @@ class ItemListingsTest {
 	@Test
 	void approvingAgainWithoutMarketplaceRequiresPublishedListing() {
 		Item item = approved(OLX);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+		item.reopen(T1);
 
 		assertThatThrownBy(() -> item.approve(Set.of(), T2)).isInstanceOf(IllegalArgumentException.class);
 		assertThat(item.getStatus()).isEqualTo(ItemStatus.READY_FOR_REVIEW);
@@ -242,7 +242,7 @@ class ItemListingsTest {
 	@Test
 	void detailsShowListingsInMarketplaceOrder() {
 		Item item = approved(VINTED);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T0);
+		item.reopen(T0);
 		item.approve(Set.of(OLX, VINTED), T0); // adds OLX after Vinted
 		item.recordListing(OLX, OLX_URL, T1);
 		item.recordSale(OLX, BigDecimal.TEN, T2);
@@ -256,7 +256,7 @@ class ItemListingsTest {
 	void approvingAgainKeepsAndAddsSelectedMarketplaces() {
 		Item item = approved(OLX);
 		Listing before = olx(item);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+		item.reopen(T1);
 
 		item.approve(Set.of(OLX, VINTED), T2);
 
@@ -270,7 +270,7 @@ class ItemListingsTest {
 		Item item = approved(OLX, VINTED);
 		item.recordListing(OLX, OLX_URL, T1);
 		item.closeListing(OLX, CloseReason.EXPIRED, T1);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+		item.reopen(T1);
 
 		item.approve(Set.of(OLX), T2);
 
@@ -281,7 +281,7 @@ class ItemListingsTest {
 	void listingsCannotChangeWhileItemIsEdited() {
 		Item item = approved(OLX, VINTED);
 		item.recordListing(OLX, OLX_URL, T1);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T1);
+		item.reopen(T1);
 
 		assertThatThrownBy(() -> item.recordSale(OLX, null, T2)).isInstanceOf(IllegalListingOperationException.class);
 		assertThatThrownBy(() -> item.recordListing(VINTED, VINTED_URL, T2))
@@ -355,7 +355,7 @@ class ItemListingsTest {
 	private static Item readyForReview() {
 		Item item = new Item(null, T0);
 		item.transitionTo(ItemStatus.PROCESSING, T0);
-		item.transitionTo(ItemStatus.READY_FOR_REVIEW, T0);
+		item.completeGeneration(Drafts.JACKET, T0);
 		return item;
 	}
 

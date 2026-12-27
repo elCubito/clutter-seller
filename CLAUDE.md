@@ -59,7 +59,7 @@ Liczy się wyłącznie działająca aplikacja. Testy mają pilnować, że wszyst
 Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty i adaptery tam, gdzie jest zewnętrzny system.
 
 ### `item`
-- Statusy przedmiotu: `NEW → PROCESSING → READY_FOR_REVIEW → APPROVED → LISTED → SOLD | ARCHIVED` oraz `GENERATION_FAILED` z polem `failureReason` (`INVALID_OUTPUT`, `TIMEOUT`, `RATE_LIMITED`).
+- Statusy przedmiotu: `NEW → PROCESSING → READY_FOR_REVIEW → APPROVED → LISTED → SOLD | ARCHIVED` oraz `GENERATION_FAILED` z polem `failureReason` (`INVALID_OUTPUT`, `TIMEOUT`, `RATE_LIMITED`, `UNAVAILABLE` = brak logowania/połączenia z AI).
 - Dozwolone przejścia (jedno miejsce w kodzie, w pełni przetestowane):
 
 | Z | Do | Kiedy |

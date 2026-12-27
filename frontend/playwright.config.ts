@@ -1,6 +1,11 @@
+import { resolve } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 const port = 18080;
+
+// The fake AI from the backend tests; it always answers with the same jacket.
+const testClasses = resolve('../target/test-classes').replaceAll('\\', '/');
+const fakeClaude = `java,-cp,${testClasses},com.clutterseller.ai.claudecode.FakeClaude,listing`;
 
 /** End-to-end tests of the built app with a real backend and a throwaway database. Build first: ./mvnw package */
 export default defineConfig({
@@ -22,8 +27,9 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      `${process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw'} -q spring-boot:test-run` +
-      ` -Dskip.npm -Dskip.installnodenpm -Dspring-boot.run.arguments=--server.port=${port}`,
+      `${process.platform === 'win32' ? '.\\mvnw.cmd' : './mvnw'} -q spring-boot:test-run -Dspring-boot.run.main-class=com.clutterseller.TestClutterSellerApplication` +
+      ` -Dskip.npm -Dskip.installnodenpm "-Dspring-boot.run.arguments=--server.port=${port} --clutter.ai.enabled=true` +
+      ` --clutter.ai.poll-interval=500ms --clutter.ai.claude-code.command=${fakeClaude}"`,
     cwd: '..',
     url: `http://localhost:${port}/actuator/health`,
     timeout: 120_000,

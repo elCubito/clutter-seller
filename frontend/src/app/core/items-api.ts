@@ -12,9 +12,44 @@ export type ItemStatus =
   | 'SOLD'
   | 'ARCHIVED';
 
+export type FailureReason = 'INVALID_OUTPUT' | 'TIMEOUT' | 'RATE_LIMITED' | 'UNAVAILABLE';
+export type Marketplace = 'OLX' | 'VINTED';
+export type ItemCondition =
+  'NEW_WITH_TAGS' | 'NEW_WITHOUT_TAGS' | 'VERY_GOOD' | 'GOOD' | 'SATISFACTORY' | 'DAMAGED';
+export type PackageSize = 'SMALL' | 'MEDIUM' | 'LARGE';
+
+export interface CategorySuggestion {
+  path: string[];
+  alternatives: string[][];
+}
+
+export interface Draft {
+  title: string;
+  description: string;
+  condition: ItemCondition;
+  packageSize: PackageSize;
+  attributes: Record<string, string>;
+  categories: Partial<Record<Marketplace, CategorySuggestion>>;
+  searchPhrases: string[];
+}
+
+/** AI is working on the item or will soon, so it changes without the user doing anything. */
+export const isWaitingForAi = (status: ItemStatus) => status === 'NEW' || status === 'PROCESSING';
+
+/** How soon to check the item again, or null when nothing but the user changes it. */
+export function refreshDelay(status: ItemStatus): number | null {
+  if (isWaitingForAi(status)) {
+    return 3_000;
+  }
+  // After reaching a usage limit the server tries again by itself, but not soon.
+  return status === 'GENERATION_FAILED' ? 60_000 : null;
+}
+
 export interface ItemSummary {
   id: string;
   status: ItemStatus;
+  /** Missing until AI generates a draft. */
+  title: string | null;
   note: string | null;
   createdAt: string;
   photoCount: number;
@@ -31,7 +66,9 @@ export interface Photo {
 export interface ItemDetails {
   id: string;
   status: ItemStatus;
+  failureReason: FailureReason | null;
   note: string | null;
+  draft: Draft | null;
   createdAt: string;
   updatedAt: string;
   photos: Photo[];
@@ -62,6 +99,11 @@ export class ItemsApi {
     photos.forEach((photo) => form.append('photos', photo));
     form.append('note', note);
     return this.http.post<ItemDetails>(ITEMS, form);
+  }
+
+  /** Asks AI for a new draft. */
+  generate(id: string): Observable<void> {
+    return this.http.post<void>(`${ITEMS}/${id}/generation`, null);
   }
 
   delete(id: string): Observable<void> {

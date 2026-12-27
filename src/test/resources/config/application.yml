@@ -1,7 +1,15 @@
 # Loaded on top of the main application.yml (classpath:/config/ has higher precedence than classpath:/).
+spring:
+  docker:
+    compose:
+      # `spring-boot:test-run` would otherwise use the development database instead of a throwaway one.
+      enabled: false
+
 clutter:
   security:
     username: clutter
     password: test-password
+  ai:
+    enabled: false
   photos:
     storage-dir: target/test-photos

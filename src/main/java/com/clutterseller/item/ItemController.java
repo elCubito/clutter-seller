@@ -30,8 +30,11 @@ class ItemController {
 
 	private final ItemService itemService;
 
-	ItemController(ItemService itemService) {
+	private final GenerationService generationService;
+
+	ItemController(ItemService itemService, GenerationService generationService) {
 		this.itemService = itemService;
+		this.generationService = generationService;
 	}
 
 	@PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
@@ -59,6 +62,13 @@ class ItemController {
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void delete(@PathVariable UUID id) {
 		itemService.delete(id);
+	}
+
+	/** Asks AI for a new draft; the result shows up later in the item itself. */
+	@PostMapping("/{id}/generation")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	void generate(@PathVariable UUID id) {
+		generationService.request(id);
 	}
 
 	@PutMapping("/{id}/photos/order")

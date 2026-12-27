@@ -18,6 +18,11 @@ class ItemExceptionHandler {
 	}
 
 	@ExceptionHandler
+	ProblemDetail handle(IllegalStatusTransitionException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+	}
+
+	@ExceptionHandler
 	ProblemDetail handle(OptimisticLockingFailureException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
 				"The item was changed by someone else in the meantime; reload it and try again");

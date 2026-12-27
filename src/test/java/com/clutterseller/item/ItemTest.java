@@ -51,14 +51,14 @@ class ItemTest {
 	void rejectsIllegalTransitionAndKeepsState() {
 		Item item = new Item(null, CREATED);
 
-		assertThatThrownBy(() -> item.transitionTo(ItemStatus.READY_FOR_REVIEW, LATER))
+		assertThatThrownBy(() -> item.completeGeneration(Drafts.JACKET, LATER))
 				.isInstanceOf(IllegalStatusTransitionException.class);
 		assertThat(item.getStatus()).isEqualTo(ItemStatus.NEW);
 		assertThat(item.getUpdatedAt()).isEqualTo(CREATED);
 	}
 
 	@ParameterizedTest
-	@EnumSource(names = { "GENERATION_FAILED", "APPROVED", "LISTED", "SOLD", "ARCHIVED" })
+	@EnumSource(names = { "READY_FOR_REVIEW", "GENERATION_FAILED", "APPROVED", "LISTED", "SOLD", "ARCHIVED" })
 	void statusesWithDedicatedMethodsCannotBeSetDirectly(ItemStatus target) {
 		Item item = new Item(null, CREATED);
 
