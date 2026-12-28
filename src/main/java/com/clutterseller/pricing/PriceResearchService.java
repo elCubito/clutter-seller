@@ -70,16 +70,32 @@ public class PriceResearchService {
 				.map(research -> new PriceJob(research.getItemId(), itemService.get(research.getItemId()).draft()));
 	}
 
-	/** Stores the result; does nothing when the item was deleted in the meantime. */
+	/**
+	 * Stores the result; does nothing when the item was deleted in the meantime. This was the last step before an item
+	 * can be approved in the name of the owner, if they wanted that.
+	 */
 	@Transactional
 	public void complete(UUID itemId, List<Offer> offers) {
-		researches.findById(itemId).ifPresent(research -> research.complete(offers, clock.instant()));
+		researches.findById(itemId).ifPresent(research -> {
+			research.complete(offers, clock.instant());
+			itemService.approveAsWanted(itemId, PriceStatistics.of(offers.stream().map(Offer::price).toList())
+					.map(PriceStatistics::suggestedPrice)
+					.orElse(null));
+		});
 	}
 
-	/** Records a failure; does nothing when the item was deleted in the meantime. */
+	/**
+	 * Records a failure; does nothing when the item was deleted in the meantime. After a usage limit the search is repeated,
+	 * otherwise the owner has to set the price.
+	 */
 	@Transactional
 	public void fail(UUID itemId, FailureReason reason) {
-		researches.findById(itemId).ifPresent(research -> research.fail(reason, clock.instant()));
+		researches.findById(itemId).ifPresent(research -> {
+			research.fail(reason, clock.instant());
+			if (reason != FailureReason.RATE_LIMITED) {
+				itemService.approveAsWanted(itemId, null);
+			}
+		});
 	}
 
 	/** Queues again the searches that hit a usage limit at least {@code delay} ago. */

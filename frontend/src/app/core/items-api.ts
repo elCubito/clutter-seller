@@ -45,6 +45,12 @@ export function refreshDelay(status: ItemStatus): number | null {
   return status === 'GENERATION_FAILED' ? 60_000 : null;
 }
 
+/** Like `refreshDelay`, but also waits for the approval that follows by itself once the price is known. */
+export const itemRefreshDelay = (item: Pick<ItemSummary, 'status' | 'approvedAutomatically'>) =>
+  item.status === 'READY_FOR_REVIEW' && item.approvedAutomatically
+    ? 5_000
+    : refreshDelay(item.status);
+
 export interface ItemSummary {
   id: string;
   status: ItemStatus;
@@ -52,6 +58,10 @@ export interface ItemSummary {
   title: string | null;
   price: number | null;
   note: string | null;
+  /** Their forms will be filled in right after the approval; empty after it. */
+  wantedMarketplaces: Marketplace[];
+  /** The approval will not wait for the user. */
+  approvedAutomatically: boolean;
   createdAt: string;
   photoCount: number;
   mainPhotoId: string | null;
@@ -91,6 +101,10 @@ export interface ItemDetails {
   note: string | null;
   draft: Draft | null;
   price: number | null;
+  /** Their forms will be filled in right after the approval; empty after it. */
+  wantedMarketplaces: Marketplace[];
+  /** The approval will not wait for the user. */
+  approvedAutomatically: boolean;
   createdAt: string;
   updatedAt: string;
   photos: Photo[];
@@ -122,13 +136,18 @@ export interface PriceDetails {
   offers: Offer[];
 }
 
+export type FormStatus =
+  'QUEUED' | 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | 'STOPPED' | 'OUTDATED';
+
 /** State of filling in the form of a marketplace in Chrome. */
 export interface FormFilling {
   supported: boolean;
-  /** Null when it has not been tried yet. */
-  status: 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | 'STOPPED' | 'OUTDATED' | null;
+  /** Null when nobody has asked for it. */
+  status: FormStatus | null;
   failureReason: FailureReason | null;
   toCheck: string[];
+  /** The queue of forms is paused. */
+  paused: boolean;
 }
 
 const ITEMS = '/api/items';
@@ -161,10 +180,12 @@ export class ItemsApi {
     return this.http.post<void>(`${ITEMS}/${id}/prices`, null);
   }
 
-  create(photos: File[], note: string): Observable<ItemDetails> {
+  /** @param marketplaces where to list the item without a review */
+  create(photos: File[], note: string, marketplaces: Marketplace[]): Observable<ItemDetails> {
     const form = new FormData();
     photos.forEach((photo) => form.append('photos', photo));
     form.append('note', note);
+    marketplaces.forEach((marketplace) => form.append('marketplaces', marketplace));
     return this.http.post<ItemDetails>(ITEMS, form);
   }
 
@@ -190,6 +211,11 @@ export class ItemsApi {
     return this.http.post<void>(`${ITEMS}/${id}/approval`, { marketplaces });
   }
 
+  /** The user wants to review an item that would be approved automatically. */
+  leaveToUser(id: string): Observable<void> {
+    return this.http.delete<void>(`${ITEMS}/${id}/automatic-approval`);
+  }
+
   /** Takes an approved item back for editing. */
   reopen(id: string): Observable<void> {
     return this.http.delete<void>(`${ITEMS}/${id}/approval`);
@@ -205,7 +231,7 @@ export class ItemsApi {
     return httpResource<FormFilling>(() => `${ITEMS}/${id()}/listings/${marketplace()}/form`);
   }
 
-  /** Starts filling in the form in Chrome on the computer where the server runs. */
+  /** Queues the form to be filled in in Chrome on the computer where the server runs. */
   fillForm(id: string, marketplace: Marketplace): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/form`, null);
   }

@@ -1,17 +1,31 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { autoReload } from '../core/auto-reload';
 import { errorMessage } from '../core/error-message';
+import { isUnfinished } from '../core/forms-api';
 import { ItemsApi, Marketplace } from '../core/items-api';
 import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
 
 /** Starts filling in the form of a marketplace in Chrome and shows how it went. */
 @Component({
   selector: 'app-form-filler',
+  imports: [RouterLink],
   template: `
     @if (state(); as state) {
       @if (state.supported) {
         @switch (state.status) {
+          @case ('QUEUED') {
+            <p class="notice" role="status">
+              @if (state.paused) {
+                Formularz czeka, bo kolejka jest wstrzymana. Wznowisz ją w
+                <a routerLink="/forms">Formularzach</a>.
+              } @else {
+                Formularz czeka w kolejce i wypełni się sam.
+              }
+            </p>
+            <button type="button" [disabled]="busy()" (click)="stop()">Usuń z kolejki</button>
+          }
           @case ('RUNNING') {
             <p class="notice" role="status">
               Wypełniam formularz {{ name() }} w Chrome na komputerze. Trwa to zwykle 1–3 minuty.
@@ -72,7 +86,7 @@ import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
             </div>
           }
         }
-        @if (state.status !== 'RUNNING') {
+        @if (!isUnfinished(state.status)) {
           <button
             type="button"
             [class.primary]="!state.status"
@@ -116,11 +130,12 @@ export class FormFiller {
   protected readonly name = computed(() => MARKETPLACE_LABELS[this.marketplace()]);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
+  protected readonly isUnfinished = isUnfinished;
   protected readonly failures = FORM_FAILURES;
   protected readonly errorMessage = errorMessage;
 
   constructor() {
-    autoReload(this.filling, ({ status }) => (status === 'RUNNING' ? 2_000 : null));
+    autoReload(this.filling, ({ status }) => (isUnfinished(status) ? 2_000 : null));
   }
 
   protected start(): void {

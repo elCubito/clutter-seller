@@ -2,7 +2,7 @@ import { DatePipe } from '@angular/common';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { errorMessage } from '../core/error-message';
-import { ItemsApi, refreshDelay, thumbnailUrl } from '../core/items-api';
+import { ItemsApi, itemRefreshDelay, thumbnailUrl } from '../core/items-api';
 import { autoReload } from '../core/auto-reload';
 import { StatusBadge } from './status-badge';
 
@@ -94,7 +94,7 @@ export class ItemList {
   constructor() {
     autoReload(this.items, (items) =>
       items
-        .map((item) => refreshDelay(item.status))
+        .map((item) => itemRefreshDelay(item))
         .reduce((a, b) => (a === null || b === null ? (a ?? b) : Math.min(a, b)), null),
     );
   }

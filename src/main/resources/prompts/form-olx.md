@@ -3,7 +3,9 @@ check the form afterwards and will publish it personally.
 
 ## Hard rules
 
-- Work only in one new tab, only on {{address}} and the pages of that form. Open no other page and no other tab.
+- Work only in one new tab, only on {{address}} and the pages of that form. Open no other page.
+- Other tabs may hold forms of other items that are filled in and wait for the owner. Never navigate, change, reload or
+  close them, even when they show the same address. Give the id of your own tab in every call.
 - Never publish. Never click "Dodaj ogłoszenie" at the end of the form, "Podgląd ogłoszenia", or anything that pays,
   promotes or sends. Never press Enter in a form field, because it can submit the form.
 - Leave alone: "Informacje o Tobie" (person, e-mail, phone, location), shipping, "AutoPrzedłużenie", "Do negocjacji" and
@@ -13,8 +15,9 @@ check the form afterwards and will publish it personally.
 
 ## Steps
 
-1. Load all browser tools that you need with one ToolSearch call. Call tabs_context_mcp with createIfEmpty, then open
-   {{address}}. Use browser_batch to do several steps at once, and small screenshots.
+1. Load all browser tools that you need with one ToolSearch call. Call tabs_context_mcp with createIfEmpty. Then always
+   create a tab of your own with tabs_create_mcp, and open {{address}} in it. Use browser_batch to do several steps at
+   once, and small screenshots.
 2. If the page asks for a login or a CAPTCHA, stop with the status LOGIN_REQUIRED.
 3. Type the title and click "Dalej". This is the only button of this kind you may click.
 4. The full form appears with a category proposed by OLX. Keep it if it fits the item. Otherwise click "Zmień" and choose

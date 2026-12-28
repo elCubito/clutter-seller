@@ -48,7 +48,13 @@ as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is
 ## Everyday use
 
 - **Phone:** **+ Nowy**, take photos, add a note about things a photo does not show (size, defects), send. The first
-  photo is the main one.
+  photo is the main one. In the home network the app is at `http://<address of the PC>:8080` (`ipconfig` shows the
+  address).
+- **Many items at once:** leave **Od razu wypełnij formularze** checked when sending. AI prepares the text and the price,
+  and the forms open one after another in Chrome on the PC, each in its own tab. Then go through the tabs, publish, and
+  paste the links in **Formularze**. An item without a price or with a too short text waits there for your decision.
+  **Zatrzymaj kolejkę** stops everything. Meanwhile Windows does not fall asleep, but a closed lid still puts it to sleep.
+- **One item with a review first:** uncheck the services when sending.
 - **PC:** open the item, correct the description and the price, choose the services, **Zatwierdź do wystawienia**.
 - **Listing:** click **Wystaw na OLX** or **Wystaw na Vinted** in the item. A new tab opens in Chrome and the form
   fills in, which takes 1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish
@@ -58,7 +64,7 @@ as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is
   **Sprzedane** in "Moje ogłoszenia"). If the item is also listed on the other service, it moves to
   "Do zamknięcia", as a reminder to end that listing.
 
-Claude opens the form only after your click and is told never to publish, pay or change your contact details. It sees the
+Claude opens a form only when you asked for it, by a click or when sending the photos, and is told never to publish, pay or change your contact details. It sees the
 whole page of the form, including your name and phone number. All statuses are changed by hand.
 
 ## Updating
@@ -129,7 +135,7 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 
 | Method | Path | Description |
 |---|---|---|
-| `POST` | `/api/items` | Create an item from `multipart/form-data`: `photos` (JPEG/PNG), optional `note` |
+| `POST` | `/api/items` | Create an item from `multipart/form-data`: `photos` (JPEG/PNG), optional `note`, optional `marketplaces` to list on without a review |
 | `GET` | `/api/items`, `/api/items/{id}` | List items; one item with photos, draft and listings |
 | `DELETE` | `/api/items/{id}` | Delete an item with its photos |
 | `PUT` | `/api/items/{id}/photos/order` | Reorder photos: `{"photoIds": [...]}` |
@@ -138,9 +144,12 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `GET`, `POST` | `/api/items/{id}/prices` | Price statistics; look prices up again |
 | `PUT` | `/api/items/{id}/draft` | Save the draft and the price: `{"version", "draft", "price"}` |
 | `POST`, `DELETE` | `/api/items/{id}/approval` | Approve for `{"marketplaces": ["OLX", "VINTED"]}`; take back for editing |
+| `DELETE` | `/api/items/{id}/automatic-approval` | Review an item sent with `marketplaces` after all |
 | `POST` | `/api/items/{id}/listings/{marketplace}/publication` | Published: `{"url"}` |
 | `PUT` | `…/url` | Correct the link: `{"url"}` |
-| `GET`, `POST`, `DELETE` | `…/form` | State of filling in the form in Chrome; start it; stop it |
+| `GET`, `POST`, `DELETE` | `…/form` | State of filling in the form in Chrome; queue it; stop it |
+| `GET` | `/api/forms` | All forms, what is being prepared, what needs a decision |
+| `POST`, `DELETE` | `/api/forms/pause` | Stop the queue of forms; resume it |
 | `POST`, `DELETE` | `…/sale` | Sold: `{"price"}` (optional); undo |
 | `POST` | `…/closure`, `…/resumption` | Closed: `{"reason": "EXPIRED"}` or `"WITHDRAWN"`; listed again: `{"url"}` |
 | `GET` | `/api/listings` | "Moje ogłoszenia": `view`, `marketplace`, `title` |

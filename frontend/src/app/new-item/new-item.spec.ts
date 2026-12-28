@@ -16,9 +16,12 @@ describe('NewItem', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
+    localStorage.clear();
     fixture = TestBed.createComponent(NewItem);
     http = TestBed.inject(HttpTestingController);
     element = fixture.nativeElement;
+    fixture.detectChanges();
+    http.expectOne('/api/forms').flush({ supported: ['OLX', 'VINTED'] });
     await fixture.whenStable();
   });
 
@@ -55,7 +58,7 @@ describe('NewItem', () => {
     expect(submit()?.disabled).toBe(true);
     // Anything added now would not be part of the request, and would be lost with the reset after it.
     const inputs = [...element.querySelectorAll<HTMLInputElement>('input, textarea')];
-    expect(inputs.map((input) => input.disabled)).toEqual([true, true, true]);
+    expect(inputs.every((input) => input.matches(':disabled'))).toBe(true);
     const request = http.expectOne({ method: 'POST', url: '/api/items' });
     const body = request.request.body as FormData;
     expect(body.getAll('photos').map((photo) => (photo as File).name)).toEqual([
@@ -64,6 +67,7 @@ describe('NewItem', () => {
       'c.jpg',
     ]);
     expect(body.get('note')).toBe('Kurtka');
+    expect(body.getAll('marketplaces')).toEqual(['OLX', 'VINTED']);
     request.flush({});
     await fixture.whenStable();
     expect(element.querySelectorAll('li')).toHaveLength(0);
@@ -79,6 +83,18 @@ describe('NewItem', () => {
     expect(element.querySelectorAll('li')).toHaveLength(1);
     expect(element.querySelector('[role=alert]')?.textContent).toContain('Brak połączenia');
     expect(submit()?.disabled).toBe(false);
+  });
+
+  it('remembers marketplaces whose forms should not be filled in', async () => {
+    await pick('a.jpg');
+    const [olx] = element.querySelectorAll<HTMLInputElement>('input[type=checkbox]');
+    olx.click();
+    await fixture.whenStable();
+    submit()!.click();
+
+    const request = http.expectOne({ method: 'POST', url: '/api/items' });
+    expect((request.request.body as FormData).getAll('marketplaces')).toEqual(['VINTED']);
+    expect(localStorage.getItem('marketplaces-without-form')).toBe('["OLX"]');
   });
 
   it('removes a photo', async () => {

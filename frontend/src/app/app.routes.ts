@@ -20,6 +20,11 @@ export const routes: Routes = [
     loadComponent: () => import('./items/item-page').then((m) => m.ItemPage),
   },
   {
+    path: 'forms',
+    title: 'Formularze',
+    loadComponent: () => import('./forms/forms').then((m) => m.Forms),
+  },
+  {
     path: 'listings',
     title: 'Moje ogłoszenia',
     loadComponent: () => import('./listings/my-listings').then((m) => m.MyListings),

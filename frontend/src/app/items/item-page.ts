@@ -9,9 +9,9 @@ import {
   ItemDetails,
   ItemsApi,
   Marketplace,
-  refreshDelay,
+  itemRefreshDelay,
 } from '../core/items-api';
-import { AI_FAILURES } from '../core/labels';
+import { AI_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
 import { ListingsApi } from '../core/listings-api';
 import { DraftForm, Review } from './draft-form';
 import { DraftView } from './draft-view';
@@ -73,14 +73,34 @@ import { StatusBadge } from './status-badge';
         </section>
 
         @if (current.status === 'READY_FOR_REVIEW') {
+          @if (current.approvedAutomatically) {
+            <div class="notice" role="status">
+              <p>
+                Gdy tylko będzie znana cena, formularze ({{ names(current.wantedMarketplaces) }})
+                zaczną wypełniać się same.
+              </p>
+              <button type="button" [disabled]="locked()" (click)="leaveToUser()">
+                Najpierw sam sprawdzę
+              </button>
+            </div>
+          } @else if (current.wantedMarketplaces.length > 0) {
+            <p class="notice" role="status">
+              Sprawdź opis i cenę. Po zatwierdzeniu formularze wypełnią się same.
+            </p>
+          }
           <app-price-card [itemId]="current.id" (suggested)="suggestedPrice.set($event)" />
-          <app-draft-form
-            [item]="current"
-            [limits]="limits.hasValue() ? limits.value() : []"
-            [suggestedPrice]="suggestedPrice()"
-            [busy]="locked()"
-            (submitted)="review($event)"
-          />
+          @if (current.approvedAutomatically) {
+            <!-- Changes made now could come too late. -->
+            <app-draft-view [draft]="current.draft!" />
+          } @else {
+            <app-draft-form
+              [item]="current"
+              [limits]="limits.hasValue() ? limits.value() : []"
+              [suggestedPrice]="suggestedPrice()"
+              [busy]="locked()"
+              (submitted)="review($event)"
+            />
+          }
         } @else if (current.draft; as draft) {
           @if (current.listings.length > 0) {
             <app-listings-panel
@@ -163,13 +183,15 @@ export class ItemPage {
   protected readonly actionError = signal('');
   protected readonly errorMessage = errorMessage;
   protected readonly failures = AI_FAILURES;
+  protected readonly names = (marketplaces: Marketplace[]) =>
+    marketplaces.map((marketplace) => MARKETPLACE_LABELS[marketplace]).join(', ');
   protected readonly isWaitingForAi = isWaitingForAi;
 
   private readonly form = viewChild(DraftForm);
   private deleted = false;
 
   constructor() {
-    autoReload(this.item, (item) => refreshDelay(item.status));
+    autoReload(this.item, itemRefreshDelay);
   }
 
   /** Used by the router. */
@@ -202,6 +224,10 @@ export class ItemPage {
         this.item.reload();
       },
     );
+  }
+
+  protected leaveToUser(): void {
+    this.run(this.api.leaveToUser(this.id()), () => this.item.reload());
   }
 
   protected reopen(): void {

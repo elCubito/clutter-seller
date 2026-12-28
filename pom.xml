@@ -108,6 +108,10 @@
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<!-- KeepAwake calls a function of Windows. -->
+					<jvmArguments>--enable-native-access=ALL-UNNAMED</jvmArguments>
+				</configuration>
 			</plugin>
 			<!-- Builds and tests the Angular app with a Node of its own; skip with -Dskip.npm -Dskip.installnodenpm -->
 			<plugin>

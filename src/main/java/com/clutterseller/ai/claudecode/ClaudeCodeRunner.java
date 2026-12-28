@@ -47,6 +47,8 @@ class ClaudeCodeRunner {
 			"USERPROFILE", "USERNAME", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA", "SYSTEMROOT", "SYSTEMDRIVE", "COMSPEC",
 			"PATHEXT");
 
+	private static final Duration KEEP_AWAKE_INTERVAL = Duration.ofMinutes(1);
+
 	private static final int HTTP_TOO_MANY_REQUESTS = 429;
 
 	/**
@@ -170,7 +172,7 @@ class ClaudeCodeRunner {
 
 		Process process = builder.start();
 		try {
-			if (!process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+			if (!waitFor(process, timeout)) {
 				throw new AiException(FailureReason.TIMEOUT, "No answer within " + timeout);
 			}
 		}
@@ -182,6 +184,20 @@ class ClaudeCodeRunner {
 			kill(process);
 		}
 		return parse(process.exitValue(), read(output), read(errors));
+	}
+
+	private static boolean waitFor(Process process, Duration timeout) throws InterruptedException {
+		long end = System.nanoTime() + timeout.toNanos();
+		while (true) {
+			KeepAwake.touch();
+			long left = end - System.nanoTime();
+			if (process.waitFor(Math.min(left, KEEP_AWAKE_INTERVAL.toNanos()), TimeUnit.NANOSECONDS)) {
+				return true;
+			}
+			if (left <= KEEP_AWAKE_INTERVAL.toNanos()) {
+				return false;
+			}
+		}
 	}
 
 	private void prepareEnvironment(Map<String, String> environment, boolean browser) {

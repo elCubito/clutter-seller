@@ -4,6 +4,9 @@ import { expect, Page } from '@playwright/test';
 export async function addItem(page: Page): Promise<void> {
   await page.goto('/new');
   await page.getByTestId('gallery').setInputFiles('public/icons/icon-512.png');
+  // These tests review the draft themselves.
+  await page.getByRole('checkbox', { name: 'OLX' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Vinted' }).uncheck();
   await page.getByRole('button', { name: 'Wyślij (1)' }).click();
   await expect(page.getByRole('status')).toContainText('Wysłano');
   await page.getByRole('link', { name: 'Przedmioty' }).click();

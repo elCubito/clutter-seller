@@ -5,7 +5,7 @@ Prywatna aplikacja (jeden użytkownik, bez kont) do szybkiego wystawiania używa
 1. Robię zdjęcia telefonem w aplikacji webowej i wysyłam.
 2. AI (Claude przez moją subskrypcję, z możliwością dodania innych LLM) generuje tytuł, opis, stan, sugestie kategorii i atrybutów, rozmiar paczki.
 3. AI wyszukuje w sieci podobne oferty; aplikacja liczy statystyki cen i sugeruje cenę.
-4. Na PC przeglądam szkic, poprawiam, wybieram serwisy (OLX / Vinted) i zatwierdzam.
+4. Serwisy (OLX / Vinted) wybieram przy wysyłaniu zdjęć i formularze wypełniają się same, a sprawdzam je hurtowo w kartach Chrome. Bez wyboru przeglądam szkic w aplikacji, poprawiam i zatwierdzam.
 5. Publikacja na OLX i Vinted przez **Claude w Chrome**, uruchamianego przez aplikację:
    - w aplikacji klikam "Wystaw na OLX" lub "Wystaw na Vinted",
    - Claude Code w tle otwiera w moim Chrome formularz, wypełnia pola i dodaje zdjęcia,
@@ -15,7 +15,8 @@ Prywatna aplikacja (jeden użytkownik, bez kont) do szybkiego wystawiania używa
 Liczy się wyłącznie działająca aplikacja. Testy mają pilnować, że wszystko działa.
 
 ## Granice wypełniania przez Claude w Chrome (WAŻNE, nie łamać)
-- Tylko na wyraźne polecenie właściciela (kliknięcie "Wystaw na…"), jeden formularz naraz, tylko strona dodawania ogłoszenia, w nowej karcie. Bez harmonogramów i automatycznych ponowień.
+- Tylko na wyraźne polecenie właściciela (kliknięcie "Wystaw na…" albo wybór serwisów przy wysyłaniu zdjęć), jeden formularz naraz, kolejny z kolejki dopiero po poprzednim. Tylko strona dodawania ogłoszenia, w nowej karcie; nie rusza innych kart. Bez harmonogramów i automatycznych ponowień: nieudany formularz wraca do kolejki tylko na polecenie właściciela ("Wznów", "Wypełnij jeszcze raz").
+- Kolejkę można zawsze zatrzymać. Wstrzymuje się sama po wyczerpaniu limitu, prośbie o logowanie, braku Chrome i po restarcie aplikacji.
 - **Nigdy nie publikuje**, nie płaci i nie promuje. Z przycisków przechodzących dalej wolno kliknąć tylko "Dalej" po tytule na OLX.
 - Nie loguje się, nie rozwiązuje CAPTCHA, nie zmienia danych kontaktowych, lokalizacji ani wysyłki. Nie czyta cudzych ogłoszeń i wiadomości. Statusów ogłoszeń nie sprawdzamy na stronach serwisów, wszystkie zmiany są ręczne.
 - Dostaje tylko narzędzia z `ClaudeCodeRunner.BROWSER_TOOLS` i katalog ze zdjęciami przedmiotu: bez Bash, zapisu, uruchamiania skryptów na stronie i podglądu ruchu sieciowego.
@@ -69,7 +70,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | PROCESSING | GENERATION_FAILED | błąd JSON / timeout / limit |
 | GENERATION_FAILED | PROCESSING | ponowienie (ręczne; dla RATE_LIMITED także automatyczne później) |
 | READY_FOR_REVIEW | PROCESSING | "Wygeneruj ponownie" |
-| READY_FOR_REVIEW | APPROVED | zatwierdzenie z min. jednym wybranym serwisem |
+| READY_FOR_REVIEW | APPROVED | zatwierdzenie z min. jednym wybranym serwisem; samo po wycenie, jeśli właściciel wybrał serwisy przy wysyłaniu, cena jest znana, a tytuł i opis mają wymaganą długość; inaczej czeka na właściciela |
 | APPROVED | READY_FOR_REVIEW | edycja po zatwierdzeniu |
 | APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy wystawione, ≥1 `ACTIVE` |
 | APPROVED | SOLD | **wyliczane**: sprzedane w jednym serwisie, zanim wystawiono w drugim |
@@ -111,7 +112,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 - Port `FormFiller` (Claude w Chrome) używany przez moduł `form`.
 
 ### `form`
-- Wypełnianie formularza serwisu na żądanie z UI, jedno naraz, poza kolejką AI (właściciel czeka przy przeglądarce). Stan tylko w pamięci. Status `Listing` się nie zmienia: "oznacz jako wystawione" robi właściciel.
+- Trwała kolejka formularzy (tabela `form_filling`), jeden naraz, niezależnie od kolejki opisów i wycen. Status `Listing` się nie zmienia: "oznacz jako wystawione" robi właściciel.
 - Tylko przedmiot `APPROVED` z ogłoszeniem `PENDING` w danym serwisie. Treść per serwis: etykieta stanu z konfiguracji, awaryjne przycięcie tytułu/opisu na granicy słowa do limitów, zdjęcia bez EXIF (dłuższy bok ~1600 px) w kolejności `position`. Gabaryt wybiera właściciel.
 
 ### `pricing`

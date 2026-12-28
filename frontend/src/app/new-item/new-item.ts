@@ -1,7 +1,22 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { errorMessage } from '../core/error-message';
-import { ItemsApi } from '../core/items-api';
+import { FormsApi } from '../core/forms-api';
+import { ItemsApi, Marketplace } from '../core/items-api';
+import { MARKETPLACE_LABELS, MARKETPLACES } from '../core/labels';
+
+const DECLINED_KEY = 'marketplaces-without-form';
+
+function readDeclined(): Marketplace[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(DECLINED_KEY) ?? '[]');
+    return MARKETPLACES.filter(
+      (marketplace) => Array.isArray(stored) && stored.includes(marketplace),
+    );
+  } catch {
+    return [];
+  }
+}
 
 interface PickedPhoto {
   file: File;
@@ -75,6 +90,27 @@ interface PickedPhoto {
           ></textarea>
         </div>
       }
+      @if (photos().length > 0 && supported().length > 0) {
+        <fieldset [disabled]="sending()">
+          <legend>Od razu wypełnij formularze</legend>
+          <div class="row">
+            @for (marketplace of supported(); track marketplace) {
+              <label class="row">
+                <input
+                  type="checkbox"
+                  [checked]="isChosen(marketplace)"
+                  (change)="choose(marketplace, $any($event.target).checked)"
+                />
+                {{ labels[marketplace] }}
+              </label>
+            }
+          </div>
+          <p class="muted">
+            Opis i cenę ustali AI, a formularze otworzą się w Chrome na komputerze. Sprawdzasz je i
+            publikujesz sam. Bez zaznaczenia najpierw przejrzysz opis w aplikacji.
+          </p>
+        </fieldset>
+      }
       @if (error(); as message) {
         <p class="notice error" role="alert">{{ message }}</p>
       }
@@ -101,6 +137,22 @@ interface PickedPhoto {
     .button:has(:disabled) {
       opacity: 0.55;
       cursor: default;
+    }
+    fieldset {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 0.5rem 1rem;
+    }
+    fieldset label {
+      min-height: 44px;
+      margin-right: 1rem;
+    }
+    fieldset p {
+      margin: 0.25rem 0;
+      font-size: 0.9rem;
+    }
+    legend {
+      font-weight: 600;
     }
     ol {
       list-style: none;
@@ -139,6 +191,15 @@ interface PickedPhoto {
 })
 export class NewItem {
   private readonly api = inject(ItemsApi);
+  private readonly forms = inject(FormsApi).overview();
+
+  /** Empty where the application cannot use Chrome, for example on a NAS. */
+  protected readonly supported = computed(() =>
+    this.forms.hasValue() ? this.forms.value().supported : [],
+  );
+  /** Remembered on this device, because the choice is usually the same. */
+  private readonly declined = signal<Marketplace[]>(readDeclined());
+  protected readonly labels = MARKETPLACE_LABELS;
 
   protected readonly photos = signal<PickedPhoto[]>([]);
   protected readonly note = signal('');
@@ -164,6 +225,18 @@ export class NewItem {
     this.error.set('');
   }
 
+  protected isChosen(marketplace: Marketplace): boolean {
+    return !this.declined().includes(marketplace);
+  }
+
+  protected choose(marketplace: Marketplace, chosen: boolean): void {
+    this.declined.update((declined) => [
+      ...declined.filter((other) => other !== marketplace),
+      ...(chosen ? [] : [marketplace]),
+    ]);
+    localStorage.setItem(DECLINED_KEY, JSON.stringify(this.declined()));
+  }
+
   protected remove(photo: PickedPhoto): void {
     URL.revokeObjectURL(photo.previewUrl);
     this.photos.update((photos) => photos.filter((other) => other !== photo));
@@ -179,6 +252,7 @@ export class NewItem {
       .create(
         this.photos().map((photo) => photo.file),
         this.note(),
+        this.supported().filter((marketplace) => this.isChosen(marketplace)),
       )
       .pipe(finalize(() => this.sending.set(false)))
       .subscribe({

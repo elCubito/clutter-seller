@@ -135,7 +135,7 @@ export class DraftForm implements OnInit {
   }
 
   ngOnInit(): void {
-    const { version, draft, price, listings } = this.item();
+    const { version, draft, price, listings, wantedMarketplaces } = this.item();
     this.version = version;
     if (!draft) {
       throw new Error('There is nothing to review without a draft');
@@ -155,8 +155,12 @@ export class DraftForm implements OnInit {
     for (const marketplace of MARKETPLACES) {
       const control = this.form.controls.marketplaces.controls[marketplace];
       const listing = listings.find((other) => other.marketplace === marketplace);
-      // Before the first approval there are no listings, and both marketplaces are the usual choice.
-      control.setValue(listings.length === 0 || listing !== undefined);
+      // Before the first approval there are no listings. Both marketplaces are the usual choice then.
+      control.setValue(
+        listings.length > 0
+          ? listing !== undefined
+          : wantedMarketplaces.length === 0 || wantedMarketplaces.includes(marketplace),
+      );
       if (listing && listing.status !== 'PENDING') {
         // Already published, so it can no longer be dropped.
         control.disable();

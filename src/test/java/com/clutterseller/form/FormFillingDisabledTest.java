@@ -18,7 +18,7 @@ class FormFillingDisabledTest {
 
 	@Test
 	void refusesToStart() {
-		FormFillingService service = new FormFillingService(null, null, null, null, disabled);
+		FormFillingService service = new FormFillingService(null, null, null, null, null, disabled, null, null);
 
 		assertThatExceptionOfType(FormFillingException.class)
 				.isThrownBy(() -> service.start(UUID.randomUUID(), Marketplace.OLX))

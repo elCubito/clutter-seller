@@ -10,6 +10,8 @@ test('adds an item from photos, reorders them and deletes the item', async ({ pa
   await page.goto('/new');
   await page.getByTestId('gallery').setInputFiles([PHOTO_A, PHOTO_B]);
   await page.getByLabel('Notatka dla AI').fill(note);
+  await page.getByRole('checkbox', { name: 'OLX' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Vinted' }).uncheck();
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Wyślij (2)' }).click();
   await expect(page.getByRole('status')).toContainText('Wysłano');
@@ -54,12 +56,14 @@ test('tells which photo was rejected and keeps the rest', async ({ page }) => {
 
   await expect(page.getByRole('alert')).toContainText('Zdjęcie nr 2 ma nieobsługiwany format');
   await page.getByRole('button', { name: 'Usuń zdjęcie 2' }).click();
+  await page.getByRole('checkbox', { name: 'OLX' }).uncheck();
+  await page.getByRole('checkbox', { name: 'Vinted' }).uncheck();
   await page.getByRole('button', { name: 'Wyślij (1)' }).click();
   await expect(page.getByRole('status')).toContainText('Wysłano');
 });
 
 test('fits the screen without horizontal scrolling', async ({ page }) => {
-  for (const path of ['/new', '/items', '/listings']) {
+  for (const path of ['/new', '/items', '/forms', '/listings']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(

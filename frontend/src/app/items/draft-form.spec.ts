@@ -33,6 +33,8 @@ const item = (overrides: Partial<ItemDetails> = {}): ItemDetails => ({
   updatedAt: '2026-01-01T10:00:00Z',
   photos: [],
   listings: [],
+  wantedMarketplaces: [],
+  approvedAutomatically: false,
   ...overrides,
 });
 

@@ -9,6 +9,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.function.Consumer;
 
 import jakarta.persistence.CascadeType;
@@ -72,6 +73,15 @@ public class Item {
 	@Column(precision = 10, scale = 2)
 	private BigDecimal price;
 
+	/** See {@link #approveAsWanted}. */
+	@Convert(converter = MarketplaceSetConverter.class)
+	@Column(name = "wanted_marketplaces", nullable = false, length = 64)
+	private Set<Marketplace> wantedMarketplaces = Set.of();
+
+	/** The item will not be approved in the name of the owner, even if they wanted that at first. */
+	@Column(name = "left_to_owner", nullable = false)
+	private boolean leftToOwner;
+
 	@Column(name = "created_at", nullable = false, updatable = false)
 	private Instant createdAt;
 
@@ -88,12 +98,20 @@ public class Item {
 	}
 
 	public Item(String note, Instant now) {
+		this(note, Set.of(), now);
+	}
+
+	/**
+	 * @param wantedMarketplaces where to list the item without waiting for a review; may be empty
+	 */
+	public Item(String note, Set<Marketplace> wantedMarketplaces, Instant now) {
 		if (note != null && note.length() > NOTE_MAX_LENGTH) {
 			throw new IllegalArgumentException("Note is longer than " + NOTE_MAX_LENGTH + " characters");
 		}
 		this.id = UUID.randomUUID();
 		this.status = ItemStatus.NEW;
 		this.note = note;
+		this.wantedMarketplaces = Set.copyOf(wantedMarketplaces);
 		this.createdAt = Objects.requireNonNull(now);
 		this.updatedAt = now;
 	}
@@ -167,10 +185,11 @@ public class Item {
 	/**
 	 * Approves the item for listing on the given marketplaces. When it was approved before, listings that are
 	 * already published stay, whether their marketplace is given or not; only unpublished ones can be dropped.
+	 * @return the given marketplaces that were wanted from the beginning, only for the first approval
 	 * @throws ApprovalException when there would be no listing at all or the price is missing
 	 * @throws IllegalStatusTransitionException when the item is not ready for review
 	 */
-	public void approve(Set<Marketplace> marketplaces, Instant now) {
+	public Set<Marketplace> approve(Set<Marketplace> marketplaces, Instant now) {
 		ItemStatusTransitions.check(status, ItemStatus.APPROVED);
 		if (marketplaces.isEmpty() && listings.stream().allMatch(Item::isPending)) {
 			throw new ApprovalException("At least one marketplace must be selected");
@@ -186,6 +205,49 @@ public class Item {
 			}
 		}
 		updateStatusFromListings(now);
+		Set<Marketplace> wanted = wantedMarketplaces.stream()
+				.filter(marketplaces::contains)
+				.collect(Collectors.toUnmodifiableSet());
+		wantedMarketplaces = Set.of();
+		return wanted;
+	}
+
+	/**
+	 * Approves the item in the name of the owner, who chose the marketplaces when sending the photos. Does nothing when
+	 * they chose none. Leaves the item to the owner when there is no price or a text is too short for a marketplace.
+	 * @param suggestedPrice used when the owner has not set a price; null when unknown
+	 * @return where the item was approved; empty when it was not
+	 */
+	Set<Marketplace> approveAsWanted(BigDecimal suggestedPrice, MarketplaceProperties properties, Instant now) {
+		if (!isApprovedAutomatically() || status != ItemStatus.READY_FOR_REVIEW) {
+			return Set.of();
+		}
+		if ((price == null && suggestedPrice == null)
+				|| !wantedMarketplaces.stream().allMatch(marketplace -> properties.form(marketplace).accepts(draft))) {
+			leaveToOwner(now);
+			return Set.of();
+		}
+		if (price == null) {
+			edit(draft, suggestedPrice, now);
+		}
+		return approve(wantedMarketplaces, now);
+	}
+
+	/**
+	 * From now on only the owner can approve the item. The marketplaces they wanted stay chosen.
+	 * @throws IllegalStatusTransitionException when the item is already approved
+	 */
+	void leaveToOwner(Instant now) {
+		if (AFTER_APPROVAL.contains(status)) {
+			throw new IllegalStatusTransitionException(status, ItemStatus.READY_FOR_REVIEW);
+		}
+		this.leftToOwner = true;
+		this.updatedAt = Objects.requireNonNull(now);
+	}
+
+	/** Whether the item will be approved without the owner once its draft and price are known. */
+	boolean isApprovedAutomatically() {
+		return !wantedMarketplaces.isEmpty() && !leftToOwner;
 	}
 
 	/**
@@ -316,6 +378,10 @@ public class Item {
 
 	public Optional<BigDecimal> getPrice() {
 		return Optional.ofNullable(price);
+	}
+
+	public Set<Marketplace> getWantedMarketplaces() {
+		return wantedMarketplaces;
 	}
 
 	public Instant getCreatedAt() {
