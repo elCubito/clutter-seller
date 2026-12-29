@@ -149,6 +149,9 @@ const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
                     <button type="button" [disabled]="busy()" (click)="fill(form)">
                       Wypełnij jeszcze raz
                     </button>
+                    <button type="button" [disabled]="busy()" (click)="drop(form)">
+                      Nie wystawiam na {{ name }}
+                    </button>
                   </form>
                 } @else {
                   <button type="button" [disabled]="busy()" (click)="stop(form)">
@@ -255,6 +258,10 @@ export class Forms {
     if (!repeat || confirm(REPEAT_QUESTION)) {
       this.run(this.items.fillForm(itemId, marketplace, repeat));
     }
+  }
+
+  protected drop({ itemId, marketplace }: FormEntry): void {
+    this.run(this.items.dropMarketplace(itemId, marketplace));
   }
 
   protected stop({ itemId, marketplace }: FormEntry): void {

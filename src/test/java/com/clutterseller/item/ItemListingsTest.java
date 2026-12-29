@@ -58,6 +58,7 @@ class ItemListingsTest {
 
 	private static final Map<String, Consumer<Item>> OPERATIONS = Map.of(
 			"publish", item -> item.recordListing(OLX, OLX_URL_2, T2),
+			"drop", item -> item.dropMarketplace(OLX, T2),
 			"sell", item -> item.recordSale(OLX, BigDecimal.TEN, T2),
 			"close", item -> item.closeListing(OLX, CloseReason.EXPIRED, T2),
 			"resume", item -> item.resumeListing(OLX, OLX_URL_2, T2),
@@ -66,7 +67,7 @@ class ItemListingsTest {
 
 	/** Expected table, written out independently of the implementation. */
 	private static final Map<String, Set<String>> ALLOWED = Map.of(
-			"PENDING", Set.of("publish"),
+			"PENDING", Set.of("publish", "drop"),
 			"ACTIVE", Set.of("sell", "close", "changeUrl"),
 			"EXPIRED", Set.of("resume"),
 			"WITHDRAWN", Set.of("resume"),
@@ -287,6 +288,44 @@ class ItemListingsTest {
 		assertThatThrownBy(() -> item.recordSale(OLX, null, T2)).isInstanceOf(IllegalListingOperationException.class);
 		assertThatThrownBy(() -> item.recordListing(VINTED, VINTED_URL, T2))
 				.isInstanceOf(IllegalListingOperationException.class);
+	}
+
+	@Test
+	void isListedOnceTheUnpublishedMarketplaceIsDroppedAndWaitsAgainWhenAdded() {
+		Item item = approved(OLX, VINTED);
+		item.recordListing(OLX, OLX_URL, T1);
+
+		item.dropMarketplace(VINTED, T2);
+		assertThat(item.getStatus()).isEqualTo(ItemStatus.LISTED);
+		assertThat(item.listing(VINTED)).isEmpty();
+
+		item.addMarketplace(VINTED, T2);
+		assertThat(item.getStatus()).isEqualTo(ItemStatus.APPROVED);
+		assertThatThrownBy(() -> item.addMarketplace(VINTED, T2)).isInstanceOf(IllegalListingOperationException.class);
+
+		item.recordSale(OLX, null, T2);
+		item.dropMarketplace(VINTED, T2);
+		assertThat(item.getStatus()).isEqualTo(ItemStatus.SOLD);
+		assertThatThrownBy(() -> item.addMarketplace(VINTED, T2)).isInstanceOf(IllegalListingOperationException.class);
+	}
+
+	@Test
+	void archivedItemCanBeOfferedOnAnotherMarketplace() {
+		Item item = approved(OLX);
+		item.recordListing(OLX, OLX_URL, T1);
+		item.closeListing(OLX, CloseReason.EXPIRED, T1);
+
+		item.addMarketplace(VINTED, T2);
+
+		assertThat(item.getStatus()).isEqualTo(ItemStatus.APPROVED);
+	}
+
+	@Test
+	void theOnlyMarketplaceCannotBeDropped() {
+		Item item = approved(OLX);
+
+		assertThatThrownBy(() -> item.dropMarketplace(OLX, T2)).isInstanceOf(OnlyMarketplaceException.class);
+		assertThat(item.listing(OLX)).isPresent();
 	}
 
 	@Test

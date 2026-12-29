@@ -29,6 +29,11 @@ class ItemExceptionHandler {
 	}
 
 	@ExceptionHandler
+	ProblemDetail handle(OnlyMarketplaceException e) {
+		return withReason(HttpStatus.CONFLICT, "ONLY_MARKETPLACE", e.getMessage());
+	}
+
+	@ExceptionHandler
 	ProblemDetail handle(DataIntegrityViolationException e) {
 		if (String.valueOf(e.getMessage()).contains("listing_url_uk")) {
 			return withReason(HttpStatus.CONFLICT, "DUPLICATE_URL", "Another listing already has this link");

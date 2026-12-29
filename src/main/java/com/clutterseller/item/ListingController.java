@@ -33,6 +33,18 @@ class ListingController {
 		this.listingService = listingService;
 	}
 
+	@PutMapping
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void add(@PathVariable UUID itemId, @PathVariable Marketplace marketplace) {
+		listingService.add(itemId, marketplace);
+	}
+
+	@DeleteMapping
+	@ResponseStatus(HttpStatus.NO_CONTENT)
+	void drop(@PathVariable UUID itemId, @PathVariable Marketplace marketplace) {
+		listingService.drop(itemId, marketplace);
+	}
+
 	@PostMapping("/publication")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	void publish(@PathVariable UUID itemId, @PathVariable Marketplace marketplace, @Valid @RequestBody Link link) {

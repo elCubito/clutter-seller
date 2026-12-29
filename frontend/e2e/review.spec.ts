@@ -39,6 +39,13 @@ test('reviews a draft, approves it and records where it was listed', async ({ pa
   await page.getByRole('button', { name: 'Zatwierdź do wystawienia' }).click();
 
   await page.getByRole('button', { name: 'Wystaw na OLX' }).click();
+  // Changed one's mind about the other marketplace and back.
+  await page.getByRole('button', { name: 'Jednak wystaw na Vinted' }).click();
+  await expect(page.getByLabel('Link do ogłoszenia na Vinted')).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Nie wystawiam na Vinted' }).click();
+  await expect(page.getByLabel('Link do ogłoszenia na Vinted')).toHaveCount(0);
+
   // Published and recorded without a further click.
   await expect(page.getByRole('link', { name: 'Otwórz na OLX' })).toHaveAttribute(
     'href',

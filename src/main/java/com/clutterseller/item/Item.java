@@ -261,6 +261,37 @@ public class Item {
 	}
 
 	/**
+	 * Gives up listing the item on a marketplace where it has not been published.
+	 * @throws OnlyMarketplaceException when there is no other one
+	 * @throws IllegalListingOperationException when the listing is not waiting to be published
+	 */
+	public void dropMarketplace(Marketplace marketplace, Instant now) {
+		changeListing(marketplace, now, listing -> {
+			if (!isPending(listing)) {
+				throw new IllegalListingOperationException(marketplace + " listing has already been published");
+			}
+			if (listings.size() == 1) {
+				throw new OnlyMarketplaceException(marketplace);
+			}
+			listings.remove(listing);
+		});
+	}
+
+	/**
+	 * Has the item listed on one more marketplace.
+	 * @throws IllegalListingOperationException when it is already selected, or the item is sold or not approved
+	 */
+	public void addMarketplace(Marketplace marketplace, Instant now) {
+		requireNotSold();
+		requireApproved();
+		if (listing(marketplace).isPresent()) {
+			throw new IllegalListingOperationException(marketplace + " is already selected for this item");
+		}
+		listings.add(new Listing(this, marketplace));
+		updateStatusFromListings(now);
+	}
+
+	/**
 	 * Records a sale. Other active listings of the item stay active until the owner closes them on the marketplace.
 	 * @param price price in PLN or null when not given
 	 * @throws IllegalListingOperationException when the listing is not active or the item is already sold
@@ -312,10 +343,14 @@ public class Item {
 		}
 	}
 
-	private void changeListing(Marketplace marketplace, Instant now, Consumer<Listing> change) {
+	private void requireApproved() {
 		if (!AFTER_APPROVAL.contains(status)) {
 			throw new IllegalListingOperationException("The item must be approved first, it is " + status);
 		}
+	}
+
+	private void changeListing(Marketplace marketplace, Instant now, Consumer<Listing> change) {
+		requireApproved();
 		change.accept(listing(marketplace).orElseThrow(
 				() -> new IllegalListingOperationException(marketplace + " is not selected for this item")));
 		updateStatusFromListings(now);

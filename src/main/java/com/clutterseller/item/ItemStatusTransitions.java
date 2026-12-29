@@ -15,13 +15,16 @@ import java.util.Set;
  * READY_FOR_REVIEW  -&gt; PROCESSING         "regenerate"
  * READY_FOR_REVIEW  -&gt; APPROVED           approval with at least one selected marketplace
  * APPROVED          -&gt; READY_FOR_REVIEW   edit after approval
- * APPROVED          -&gt; LISTED             computed: published on every selected marketplace
+ * APPROVED          -&gt; LISTED             computed: published on every selected marketplace, maybe because the
+ *                                            unpublished one was dropped
  * APPROVED          -&gt; SOLD               computed: sold before it was published everywhere
- * APPROVED          -&gt; ARCHIVED           computed: approved again without the only unpublished marketplace,
- *                                            while the other listing is closed
+ * APPROVED          -&gt; ARCHIVED           computed: the only unpublished marketplace dropped while the other
+ *                                            listing is closed
  * LISTED            -&gt; SOLD               computed: a listing closed as sold
  * LISTED            -&gt; ARCHIVED           computed: every listing closed, none as sold
+ * LISTED            -&gt; APPROVED           computed: one more marketplace added
  * ARCHIVED          -&gt; LISTED             computed: listing resumed
+ * ARCHIVED          -&gt; APPROVED           computed: one more marketplace added
  * SOLD              -&gt; LISTED             computed: sale undone
  * SOLD              -&gt; APPROVED           computed: sale undone, one marketplace still unpublished
  * </pre>
@@ -54,9 +57,9 @@ public final class ItemStatusTransitions {
 			case READY_FOR_REVIEW -> Set.of(ItemStatus.PROCESSING, ItemStatus.APPROVED);
 			case APPROVED -> Set.of(ItemStatus.READY_FOR_REVIEW, ItemStatus.LISTED, ItemStatus.SOLD,
 					ItemStatus.ARCHIVED);
-			case LISTED -> Set.of(ItemStatus.SOLD, ItemStatus.ARCHIVED);
+			case LISTED -> Set.of(ItemStatus.SOLD, ItemStatus.ARCHIVED, ItemStatus.APPROVED);
 			case SOLD -> Set.of(ItemStatus.LISTED, ItemStatus.APPROVED);
-			case ARCHIVED -> Set.of(ItemStatus.LISTED);
+			case ARCHIVED -> Set.of(ItemStatus.LISTED, ItemStatus.APPROVED);
 		};
 	}
 

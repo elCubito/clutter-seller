@@ -110,6 +110,8 @@ import { StatusBadge } from './status-badge';
               [busy]="locked()"
               (published)="publish($event.marketplace, $event.url)"
               (listed)="item.reload()"
+              (dropped)="drop($event)"
+              (added)="add($event)"
             />
           }
           @if (canBeSold(current)) {
@@ -238,6 +240,14 @@ export class ItemPage {
 
   protected publish(marketplace: Marketplace, url: string): void {
     this.run(this.api.publish(this.id(), marketplace, url), () => this.item.reload());
+  }
+
+  protected drop(marketplace: Marketplace): void {
+    this.run(this.api.dropMarketplace(this.id(), marketplace), () => this.item.reload());
+  }
+
+  protected add(marketplace: Marketplace): void {
+    this.run(this.api.addMarketplace(this.id(), marketplace), () => this.item.reload());
   }
 
   protected canBeSold({ status, listings }: ItemDetails): boolean {

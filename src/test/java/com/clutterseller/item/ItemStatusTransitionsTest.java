@@ -40,7 +40,9 @@ class ItemStatusTransitionsTest {
 			new Transition(APPROVED, ARCHIVED),
 			new Transition(LISTED, SOLD),
 			new Transition(LISTED, ARCHIVED),
+			new Transition(LISTED, APPROVED),
 			new Transition(ARCHIVED, LISTED),
+			new Transition(ARCHIVED, APPROVED),
 			new Transition(SOLD, LISTED),
 			new Transition(SOLD, APPROVED));
 
@@ -100,9 +102,9 @@ class ItemStatusTransitionsTest {
 
 	@Test
 	void tableCoversEveryPairExactlyOnce() {
-		// Guards the test itself: 8 x 8 = 64 pairs, 15 allowed, 49 disallowed (including X -> X).
+		// Guards the test itself: 8 x 8 = 64 pairs, 17 allowed, 47 disallowed (including X -> X).
 		assertThat(allowed().count() + disallowed().count()).isEqualTo(64);
-		assertThat(disallowed().count()).isEqualTo(49);
+		assertThat(disallowed().count()).isEqualTo(47);
 	}
 
 	private static Stream<Transition> allPairs() {
