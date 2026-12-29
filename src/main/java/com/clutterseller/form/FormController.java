@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,8 +32,9 @@ class FormController {
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.ACCEPTED)
-	void start(@PathVariable UUID id, @PathVariable Marketplace marketplace) {
-		service.start(id, marketplace);
+	void start(@PathVariable UUID id, @PathVariable Marketplace marketplace,
+			@RequestParam(defaultValue = "false") boolean repeat) {
+		service.start(id, marketplace, repeat);
 	}
 
 	@DeleteMapping

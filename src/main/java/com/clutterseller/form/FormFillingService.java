@@ -2,9 +2,11 @@ package com.clutterseller.form;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -59,6 +61,9 @@ class FormFillingService {
 	private static final int PHOTO_MAX_DIMENSION = 1600;
 
 	private static final String TOO_SHORT = "Tytuł lub opis jest za krótki dla tego serwisu. Popraw go w przedmiocie.";
+
+	private static final Set<ItemStatus> REVIEWED = EnumSet.of(ItemStatus.APPROVED, ItemStatus.LISTED, ItemStatus.SOLD,
+			ItemStatus.ARCHIVED);
 
 	private final FormFiller filler;
 
@@ -128,7 +133,7 @@ class FormFillingService {
 	/**
 	 * @throws FormFillingException when the item neither waits to be listed there nor has just been
 	 */
-	FormFilling find(UUID itemId, Marketplace marketplace) {
+	synchronized FormFilling find(UUID itemId, Marketplace marketplace) {
 		ItemDetails item = itemService.get(itemId);
 		Optional<FormJob> job = jobs.findByItemIdAndMarketplace(itemId, marketplace);
 		String url = job.map(found -> url(item, found)).orElse(null);
@@ -139,13 +144,18 @@ class FormFillingService {
 				currentPause() != null);
 	}
 
-	FormOverview overview() {
-		Map<UUID, ItemDetails> items = Stream.of(ItemStatus.APPROVED, ItemStatus.LISTED)
-				.flatMap(status -> itemService.findAllDetails(status).stream())
-				.collect(Collectors.toMap(ItemDetails::id, Function.identity(), (first, second) -> second));
-		List<FormOverview.Form> forms = jobs.findAllByOrderByRequestedAtAscMarketplaceAsc().stream()
+	synchronized FormOverview overview() {
+		List<FormJob> all = jobs.findAllByOrderByRequestedAtAscMarketplaceAsc();
+		Map<UUID, ItemDetails> items = all.stream()
+				.map(FormJob::getItemId)
+				.distinct()
+				.map(itemService::get)
+				.filter(item -> REVIEWED.contains(item.status()))
+				.collect(Collectors.toMap(ItemDetails::id, Function.identity()));
+		List<FormOverview.Form> forms = all.stream()
 				.flatMap(job -> Stream.ofNullable(items.get(job.getItemId()))
-						.filter(item -> FormContent.isPending(item, job.getMarketplace()) || url(item, job) != null)
+						.filter(item -> FormContent.isPending(item, job.getMarketplace()) || url(item, job) != null
+								|| isUnwanted(item, job))
 						.map(item -> toForm(item, job)))
 				.toList();
 
@@ -171,10 +181,18 @@ class FormFillingService {
 
 	private FormOverview.Form toForm(ItemDetails item, FormJob job) {
 		String url = url(item, job);
+		boolean pending = FormContent.isPending(item, job.getMarketplace());
 		return new FormOverview.Form(item.id(), item.draft().title(), item.price(), item.photos().getFirst().id(),
-				job.getMarketplace(), url,
-				url != null ? job.getStatus() : job.statusFor(content(item, job.getMarketplace())),
+				job.getMarketplace(), url, isUnwanted(item, job),
+				pending ? job.statusFor(content(item, job.getMarketplace())) : job.getStatus(),
 				job.getFailureReason(), job.getToCheck());
+	}
+
+	/** Whether nobody would otherwise notice that the item is still online. */
+	private static boolean isUnwanted(ItemDetails item, FormJob job) {
+		return job.isMaybePublished() && !FormContent.isPending(item, job.getMarketplace())
+				&& item.listings().stream().noneMatch(listing -> listing.marketplace() == job.getMarketplace()
+						&& listing.status() != ListingStatus.PENDING);
 	}
 
 	/** Link of the active listing, or null. */
@@ -187,14 +205,23 @@ class FormFillingService {
 				.orElse(null);
 	}
 
-	/** Queues a form because the owner has just asked for it. Does nothing when it is already waiting or running. */
-	synchronized void start(UUID itemId, Marketplace marketplace) {
+	/**
+	 * Queues a form because the owner has just asked for it. Does nothing when it is already waiting or running.
+	 * @param repeat whether the owner has confirmed that an earlier attempt did not publish the item
+	 */
+	synchronized void start(UUID itemId, Marketplace marketplace, boolean repeat) {
 		if (!properties.supports(marketplace)) {
 			throw new FormFillingException(Reason.FORMS_UNSUPPORTED, "Cannot fill in the form of " + marketplace);
 		}
 		FormContent content = content(itemService.get(itemId), marketplace);
 		if (!isLongEnough(content, marketplace)) {
 			throw new FormFillingException(Reason.TEXT_TOO_SHORT, "The title or description is too short for " + marketplace);
+		}
+		if (!repeat && jobs.findByItemIdAndMarketplace(itemId, marketplace)
+				.filter(job -> !job.isUnfinished() && job.isMaybePublished())
+				.isPresent()) {
+			throw new FormFillingException(Reason.MAYBE_PUBLISHED,
+					"Item " + itemId + " may already be published on " + marketplace);
 		}
 		transaction.executeWithoutResult(status -> {
 			if (!isAnythingWaiting()) {
@@ -236,13 +263,13 @@ class FormFillingService {
 	}
 
 	/**
-	 * Takes a form out of the queue or, when it is being filled in, stops that and ends the process. Forgets a form whose
-	 * listing is recorded, because the owner has seen the remarks.
+	 * Takes a form out of the queue or, when it is being filled in, stops that and ends the process. Forgets a form that
+	 * only waited for the owner to see it.
 	 */
 	synchronized void stop(UUID itemId, Marketplace marketplace) {
 		ItemDetails item = itemService.get(itemId);
 		transaction.executeWithoutResult(status -> jobs.findByItemIdAndMarketplace(itemId, marketplace)
-				.filter(job -> url(item, job) != null)
+				.filter(job -> url(item, job) != null || isUnwanted(item, job))
 				.ifPresent(jobs::delete));
 		stopWorking(itemId, marketplace);
 	}
@@ -250,12 +277,22 @@ class FormFillingService {
 	private void stopWorking(UUID itemId, Marketplace marketplace) {
 		transaction.executeWithoutResult(status -> jobs.findByItemIdAndMarketplace(itemId, marketplace).ifPresent(job -> {
 			switch (job.getStatus()) {
-				case QUEUED -> jobs.delete(job);
+				case QUEUED -> takeOut(job);
 				case RUNNING -> job.stop();
 				default -> { }
 			}
 		}));
 		interrupt(itemId, marketplace);
+	}
+
+	/** What an earlier attempt may have published must not be forgotten. */
+	private void takeOut(FormJob job) {
+		if (job.isMaybePublished()) {
+			job.stop();
+		}
+		else {
+			jobs.delete(job);
+		}
 	}
 
 	/** The owner has published the item or entered the missing link, so the form is not needed any more. */
@@ -372,7 +409,7 @@ class FormFillingService {
 					return new Work(job.getId(), item.id(), job.getMarketplace(), content, Thread.currentThread());
 				}
 				// Taken back for editing. The owner can ask again after the next approval.
-				jobs.delete(job);
+				takeOut(job);
 			}
 			return null;
 		});
@@ -414,6 +451,7 @@ class FormFillingService {
 		}
 		catch (RuntimeException e) {
 			log.warn("Cannot record the {} listing of item {}: {}", work.marketplace(), work.itemId(), e.getMessage());
+			change(work.jobId(), job -> job.addRemark("Nie udało się zapisać odczytanego linku: " + url));
 		}
 		finally {
 			recording = false;

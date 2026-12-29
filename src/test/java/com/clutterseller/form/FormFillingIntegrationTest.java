@@ -153,6 +153,8 @@ class FormFillingIntegrationTest {
 
 		awaitStatus(id, "olx", "PUBLISHED");
 		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms[0].url").isNull();
+		assertThat(start(id, "olx")).hasStatus(HttpStatus.CONFLICT)
+				.bodyJson().extractingPath("$.reason").isEqualTo("MAYBE_PUBLISHED");
 		// It must stay known that it is published, or the owner could publish it twice.
 		stop(id, "olx");
 		itemService.reopen(id);
@@ -161,6 +163,43 @@ class FormFillingIntegrationTest {
 
 		listingService.publish(id, Marketplace.OLX, "https://www.olx.pl/" + id);
 
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms").asArray().isEmpty();
+	}
+
+	@Test
+	void remembersPossiblePublicationWhenTheRepetitionIsCalledOff() {
+		UUID id = approvedItem(Drafts.JACKET);
+		given(filler.fill(any())).willThrow(new AiException(FailureReason.TIMEOUT, "timeout"));
+		start(id, "olx");
+		awaitStatus(id, "olx", "FAILED");
+		// Otherwise the only form would end the pause.
+		wantedItem(Drafts.JACKET);
+		service.pause();
+
+		assertThat(repeat(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("QUEUED");
+		stop(id, "olx");
+
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("STOPPED");
+		assertThat(start(id, "olx")).hasStatus(HttpStatus.CONFLICT);
+	}
+
+	@Test
+	void saleStopsTheOtherFormAndWarnsThatItMayBeOnline() throws InterruptedException {
+		UUID id = approvedItem(Drafts.JACKET);
+		listingService.publish(id, Marketplace.OLX, "https://www.olx.pl/" + id);
+		CountDownLatch started = new CountDownLatch(1);
+		CountDownLatch interrupted = new CountDownLatch(1);
+		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted));
+		start(id, "vinted");
+		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+		listingService.sell(id, Marketplace.OLX, null);
+
+		assertThat(interrupted.await(5, TimeUnit.SECONDS)).isTrue();
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().isLenientlyEqualTo(
+				"{\"forms\":[{\"marketplace\":\"VINTED\",\"status\":\"STOPPED\",\"unwanted\":true}]}");
+		stop(id, "vinted");
 		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms").asArray().isEmpty();
 	}
 
@@ -458,7 +497,7 @@ class FormFillingIntegrationTest {
 
 		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("STOPPED");
 		assertThat(interrupted.await(5, TimeUnit.SECONDS)).isTrue();
-		assertThat(start(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
+		assertThat(repeat(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
 		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson().extractingPath("$.status")
 				.isEqualTo("FILLED"));
 	}
@@ -503,7 +542,7 @@ class FormFillingIntegrationTest {
 		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson()
 				.isLenientlyEqualTo("{\"status\":\"FAILED\",\"failureReason\":\"RATE_LIMITED\"}"));
 
-		assertThat(start(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
+		assertThat(repeat(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
 		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson()
 				.isLenientlyEqualTo("{\"status\":\"FAILED\",\"failureReason\":\"UNAVAILABLE\"}"));
 	}
@@ -603,6 +642,10 @@ class FormFillingIntegrationTest {
 
 	private MvcTestResult start(UUID id, String marketplace) {
 		return mvc.post().uri("/api/items/{id}/listings/{marketplace}/form", id, marketplace).exchange();
+	}
+
+	private MvcTestResult repeat(UUID id, String marketplace) {
+		return mvc.post().uri("/api/items/{id}/listings/{marketplace}/form?repeat=true", id, marketplace).exchange();
 	}
 
 	private MvcTestResult status(UUID id, String marketplace) {

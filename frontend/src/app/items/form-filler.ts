@@ -153,8 +153,9 @@ export class FormFiller {
 
   protected start(): void {
     const status = this.state()?.status;
-    if (!status || status === 'LOGIN_REQUIRED' || confirm(REPEAT_QUESTION)) {
-      this.run(this.api.fillForm(this.itemId(), this.marketplace()));
+    const repeat = !!status && status !== 'LOGIN_REQUIRED';
+    if (!repeat || confirm(REPEAT_QUESTION)) {
+      this.run(this.api.fillForm(this.itemId(), this.marketplace(), repeat));
     }
   }
 
@@ -167,7 +168,11 @@ export class FormFiller {
     this.error.set('');
     request.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => this.filling.reload(),
-      error: (error: unknown) => this.error.set(errorMessage(error)),
+      error: (error: unknown) => {
+        this.error.set(errorMessage(error));
+        // What was shown may be out of date.
+        this.filling.reload();
+      },
     });
   }
 }

@@ -240,9 +240,14 @@ export class ItemsApi {
     return httpResource<FormFilling>(() => `${ITEMS}/${id()}/listings/${marketplace()}/form`);
   }
 
-  /** Queues the form to be filled in and published in Chrome on the computer where the server runs. */
-  fillForm(id: string, marketplace: Marketplace): Observable<void> {
-    return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/form`, null);
+  /**
+   * Queues the form to be filled in and published in Chrome on the computer where the server runs.
+   * @param repeat the user has confirmed that an earlier attempt did not publish the item
+   */
+  fillForm(id: string, marketplace: Marketplace, repeat: boolean): Observable<void> {
+    return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/form`, null, {
+      params: { repeat },
+    });
   }
 
   /** Also forgets a published form whose remarks the user has seen. */

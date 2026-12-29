@@ -14,6 +14,8 @@ export interface FormEntry {
   marketplace: Marketplace;
   /** Link of the listing; null until it is recorded. */
   url: string | null;
+  /** It may be online although the item is not to be offered there any more, e.g. sold elsewhere. */
+  unwanted: boolean;
   status: FormStatus;
   failureReason: FailureReason | null;
   toCheck: string[];

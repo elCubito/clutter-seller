@@ -102,15 +102,20 @@ const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
                     }}
                   </p>
                 }
-                @if (form.status === 'PUBLISHED' && !form.url) {
+                @if (form.unwanted) {
+                  <p>
+                    Ten przedmiot nie jest już do wystawienia na {{ name }}, ale ogłoszenie mogło
+                    tam zostać dodane. Sprawdź to i w razie potrzeby zakończ je w serwisie.
+                  </p>
+                } @else if (form.status === 'PUBLISHED' && !form.url) {
                   <p>
                     Nie udało się odczytać linku. Znajdź ogłoszenie na {{ name }} i wklej go tutaj.
                   </p>
                 }
-                @if (form.status === 'FILLED') {
+                @if (form.status === 'FILLED' && !form.unwanted) {
                   <p>Dokończ go w karcie Chrome na komputerze, a potem wklej link.</p>
                 }
-                @if (form.status === 'OUTDATED' || form.status === 'STOPPED') {
+                @if (!form.unwanted && (form.status === 'OUTDATED' || form.status === 'STOPPED')) {
                   <p>Sprawdź jego kartę w Chrome i zamknij ją, zanim wypełnisz go jeszcze raz.</p>
                 }
                 @if (form.toCheck.length > 0) {
@@ -129,6 +134,8 @@ const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
                       Sprawdzone
                     </button>
                   </div>
+                } @else if (form.unwanted) {
+                  <button type="button" [disabled]="busy()" (click)="stop(form)">Sprawdzone</button>
                 } @else if (form.status !== 'QUEUED' && form.status !== 'RUNNING') {
                   <form class="row" (submit)="$event.preventDefault(); publish(form, link.value)">
                     <input
@@ -244,8 +251,9 @@ export class Forms {
   }
 
   protected fill({ itemId, marketplace, status }: FormEntry): void {
-    if (status === 'LOGIN_REQUIRED' || confirm(REPEAT_QUESTION)) {
-      this.run(this.items.fillForm(itemId, marketplace));
+    const repeat = status !== 'LOGIN_REQUIRED';
+    if (!repeat || confirm(REPEAT_QUESTION)) {
+      this.run(this.items.fillForm(itemId, marketplace, repeat));
     }
   }
 

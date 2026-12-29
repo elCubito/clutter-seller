@@ -68,6 +68,7 @@ public class ListingService {
 	@Transactional
 	public void sell(UUID itemId, Marketplace marketplace, BigDecimal price) {
 		change(itemId, (item, now) -> item.recordSale(marketplace, price, now));
+		events.publishEvent(new ItemWithdrawn(itemId));
 	}
 
 	@Transactional

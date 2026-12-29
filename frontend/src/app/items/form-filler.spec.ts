@@ -26,7 +26,7 @@ describe('FormFiller', () => {
   it('starts filling in, which can then only be stopped', async () => {
     const { http, fixture, element } = await render({});
     element.querySelector('button')!.click();
-    http.expectOne({ method: 'POST', url: URL }).flush(null);
+    http.expectOne({ method: 'POST', url: `${URL}?repeat=false` }).flush(null);
     fixture.detectChanges();
     http
       .expectOne(URL)
@@ -64,11 +64,11 @@ describe('FormFiller', () => {
     const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     element.querySelector('button')!.click();
-    http.expectNone({ method: 'POST', url: URL });
+    http.expectNone({ method: 'POST', url: `${URL}?repeat=true` });
     ask.mockReturnValue(true);
     element.querySelector('button')!.click();
 
-    http.expectOne({ method: 'POST', url: URL });
+    http.expectOne({ method: 'POST', url: `${URL}?repeat=true` });
     ask.mockRestore();
   });
 
@@ -116,8 +116,12 @@ describe('FormFiller', () => {
     const { http, fixture, element } = await render({});
     element.querySelector('button')!.click();
     http
-      .expectOne({ method: 'POST', url: URL })
+      .expectOne({ method: 'POST', url: `${URL}?repeat=false` })
       .flush({ reason: 'TEXT_TOO_SHORT' }, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+    http
+      .expectOne(URL)
+      .flush({ supported: true, status: null, url: null, failureReason: null, toCheck: [] });
     await fixture.whenStable();
 
     expect(element.textContent).toContain('za krótki');

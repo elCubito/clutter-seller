@@ -35,9 +35,13 @@ record FormOverview(List<Marketplace> supported, Pause pause, int preparing, Lis
 	record ItemToDecide(UUID itemId, String title, String note, UUID mainPhotoId) {
 	}
 
-	/** @param url link of the listing; null until it is recorded */
+	/**
+	 * @param url link of the listing; null until it is recorded
+	 * @param unwanted whether the item may be online although it is not to be offered there any more, e.g. because it was
+	 * sold elsewhere
+	 */
 	record Form(UUID itemId, String title, BigDecimal price, UUID mainPhotoId, Marketplace marketplace, String url,
-			Status status, FailureReason failureReason, List<String> toCheck) {
+			boolean unwanted, Status status, FailureReason failureReason, List<String> toCheck) {
 	}
 
 }
