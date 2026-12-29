@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 /**
@@ -37,7 +38,7 @@ public final class FakeClaude {
 			{"title":"Kurtka Zara M","price":80,"condition":null,"source":"OLX","url":"https://example.com/1"}]}""";
 
 	static final String FORM = """
-			{"status":"FILLED","toCheck":["Sprawdź kategorię."]}""";
+			{"status":"PUBLISHED","url":%s,"toCheck":["Sprawdź kategorię."]}""";
 
 	private FakeClaude() {
 	}
@@ -49,8 +50,8 @@ public final class FakeClaude {
 			case "offers" -> print("success", false, null, "", OFFERS);
 			// Tells the kinds of work apart, for the end-to-end tests.
 			case "all" -> print("success", false, null, "",
-					options.contains("--chrome") ? FORM : options.contains("Read") ? LISTING : OFFERS);
-			case "form" -> print("success", false, null, "", FORM);
+					options.contains("--chrome") ? publishedForm() : options.contains("Read") ? LISTING : OFFERS);
+			case "form" -> print("success", false, null, "", publishedForm());
 			case "echo" -> print("success", false, null, "", describeCall(options));
 			case "incomplete" -> print("success", false, null, "", "{\"title\":\"Kurtka\"}");
 			case "text-only" -> print("success", false, null, "I cannot help with that.", null);
@@ -65,6 +66,12 @@ public final class FakeClaude {
 			case "hang" -> Thread.sleep(60_000);
 			default -> throw new IllegalArgumentException(args[0]);
 		}
+	}
+
+	/** Sees the link of the new listing only on OLX. */
+	private static String publishedForm() throws IOException {
+		String prompt = new String(System.in.readAllBytes(), StandardCharsets.UTF_8);
+		return FORM.formatted(prompt.contains("https://www.olx.pl/") ? quote("https://www.olx.pl/" + UUID.randomUUID()) : null);
 	}
 
 	private static void print(String subtype, boolean error, Integer status, String result, String structuredOutput) {

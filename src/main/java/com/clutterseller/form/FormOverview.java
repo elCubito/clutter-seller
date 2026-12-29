@@ -14,7 +14,7 @@ import com.clutterseller.item.Marketplace;
  * @param pause why the queue is paused; null when it is not
  * @param preparing number of items for which AI still prepares the description or the price
  * @param toDecide items that were to be listed without a review, but need a decision of the owner
- * @param forms in the order in which they are filled in
+ * @param forms in the order in which they are filled in, also the published ones until the owner has seen the remarks
  */
 record FormOverview(List<Marketplace> supported, Pause pause, int preparing, List<ItemToDecide> toDecide,
 		List<Form> forms) {
@@ -35,8 +35,9 @@ record FormOverview(List<Marketplace> supported, Pause pause, int preparing, Lis
 	record ItemToDecide(UUID itemId, String title, String note, UUID mainPhotoId) {
 	}
 
-	record Form(UUID itemId, String title, BigDecimal price, UUID mainPhotoId, Marketplace marketplace, Status status,
-			FailureReason failureReason, List<String> toCheck) {
+	/** @param url link of the listing; null until it is recorded */
+	record Form(UUID itemId, String title, BigDecimal price, UUID mainPhotoId, Marketplace marketplace, String url,
+			Status status, FailureReason failureReason, List<String> toCheck) {
 	}
 
 }

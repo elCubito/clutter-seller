@@ -96,6 +96,13 @@ Zastępuje własne rozszerzenie (etapy 6–8); sprawdzone przez właściciela na
 - Windows nie zasypia w trakcie pracy
 **Gotowe:** testy kolejki; cztery formularze pod rząd na lokalnych atrapach, każdy w swojej karcie; próba właściciela na prawdziwych serwisach.
 
+## Etap 14 – Publikowanie przez Claude
+- Claude publikuje wypełniony formularz bez pytania (serwisy nie pozwalają trzymać wielu niewysłanych formularzy naraz); poprawki właściciel robi edycją ogłoszenia
+- Odczytany link od razu oznacza ogłoszenie jako wystawione; nieodczytany wkleja właściciel; uwagi czekają w "Formularzach" do kliknięcia "Sprawdzone"
+- Ochrona przed podwójnym ogłoszeniem: przerwany lub nieudany formularz nie wraca do kolejki sam, a ponowienie wymaga potwierdzenia
+- Jedna karta Chrome na formularz (bez dodatkowej pustej)
+**Gotowe:** testy; próba na lokalnych atrapach; próba właściciela na prawdziwych serwisach.
+
 ## Wersja 2 (później)
 - Wypełnianie formularzy, gdy aplikacja działa na NAS-ie (mały program pomocniczy na PC)
 - Automatyczne ponowienie dla `RATE_LIMITED`

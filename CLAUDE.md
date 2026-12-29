@@ -5,22 +5,22 @@ Prywatna aplikacja (jeden użytkownik, bez kont) do szybkiego wystawiania używa
 1. Robię zdjęcia telefonem w aplikacji webowej i wysyłam.
 2. AI (Claude przez moją subskrypcję, z możliwością dodania innych LLM) generuje tytuł, opis, stan, sugestie kategorii i atrybutów, rozmiar paczki.
 3. AI wyszukuje w sieci podobne oferty; aplikacja liczy statystyki cen i sugeruje cenę.
-4. Serwisy (OLX / Vinted) wybieram przy wysyłaniu zdjęć i formularze wypełniają się same, a sprawdzam je hurtowo w kartach Chrome. Bez wyboru przeglądam szkic w aplikacji, poprawiam i zatwierdzam.
+4. Serwisy (OLX / Vinted) wybieram przy wysyłaniu zdjęć i Claude publikuje ogłoszenia sam, bez pytania; poprawiam je potem edycją w serwisie. Bez wyboru przeglądam szkic w aplikacji, poprawiam i zatwierdzam.
 5. Publikacja na OLX i Vinted przez **Claude w Chrome**, uruchamianego przez aplikację:
    - w aplikacji klikam "Wystaw na OLX" lub "Wystaw na Vinted",
-   - Claude Code w tle otwiera w moim Chrome formularz, wypełnia pola i dodaje zdjęcia,
-   - sprawdzam i **sam** klikam przycisk publikacji.
+   - Claude Code w tle otwiera w moim Chrome formularz, wypełnia pola, dodaje zdjęcia i publikuje,
+   - aplikacja zapisuje link, a mi pokazuje uwagi do sprawdzenia.
 6. W "Moich ogłoszeniach" śledzę, co jest wystawione, sprzedane i co trzeba jeszcze zamknąć.
 
 Liczy się wyłącznie działająca aplikacja. Testy mają pilnować, że wszystko działa.
 
 ## Granice wypełniania przez Claude w Chrome (WAŻNE, nie łamać)
-- Tylko na wyraźne polecenie właściciela (kliknięcie "Wystaw na…" albo wybór serwisów przy wysyłaniu zdjęć), jeden formularz naraz, kolejny z kolejki dopiero po poprzednim. Tylko strona dodawania ogłoszenia, w nowej karcie; nie rusza innych kart. Bez harmonogramów i automatycznych ponowień: nieudany formularz wraca do kolejki tylko na polecenie właściciela ("Wznów", "Wypełnij jeszcze raz").
+- Tylko na wyraźne polecenie właściciela (kliknięcie "Wystaw na…" albo wybór serwisów przy wysyłaniu zdjęć), jeden formularz naraz, kolejny z kolejki dopiero po poprzednim. Tylko strona dodawania ogłoszenia, w nowej karcie; nie rusza innych kart. Bez harmonogramów i automatycznych ponowień: nieudany formularz wraca do kolejki tylko na polecenie właściciela ("Wypełnij jeszcze raz" po potwierdzeniu, że ogłoszenia nie ma w serwisie; "Wznów" tylko po prośbie o logowanie), żeby nic nie opublikowało się dwa razy.
 - Kolejkę można zawsze zatrzymać. Wstrzymuje się sama po wyczerpaniu limitu, prośbie o logowanie, braku Chrome i po restarcie aplikacji.
-- **Nigdy nie publikuje**, nie płaci i nie promuje. Z przycisków przechodzących dalej wolno kliknąć tylko "Dalej" po tytule na OLX.
-- Nie loguje się, nie rozwiązuje CAPTCHA, nie zmienia danych kontaktowych, lokalizacji ani wysyłki. Nie czyta cudzych ogłoszeń i wiadomości. Statusów ogłoszeń nie sprawdzamy na stronach serwisów, wszystkie zmiany są ręczne.
+- Publikuje wypełniony formularz, raz i bez pytania. **Nigdy nie płaci i nie promuje**: gdy publikacja wymaga opłaty, brakuje wymaganego pola albo tytuł, opis, cena lub zdjęcia się nie zgadzają, zostawia formularz właścicielowi.
+- Nie loguje się, nie rozwiązuje CAPTCHA, nie zmienia danych kontaktowych, lokalizacji ani wysyłki; wyjątek: na Vinted wybiera rozmiar przesyłki, gdy żaden nie jest zaznaczony. Nie czyta cudzych ogłoszeń i wiadomości. Statusów ogłoszeń nie sprawdzamy na stronach serwisów: link po publikacji Claude odczytuje ze strony, która się wtedy pojawi, a pozostałe zmiany są ręczne.
 - Dostaje tylko narzędzia z `ClaudeCodeRunner.BROWSER_TOOLS` i katalog ze zdjęciami przedmiotu: bez Bash, zapisu, uruchamiania skryptów na stronie i podglądu ruchu sieciowego.
-- Zakaz publikowania to polecenie w prompcie, nie blokada techniczna; dlatego zmiany w `prompts/form-*.md` sprawdzaj na lokalnej atrapie formularza.
+- Zakaz płacenia i promowania to polecenie w prompcie, nie blokada techniczna; dlatego zmiany w `prompts/form-*.md` sprawdzaj na lokalnej atrapie formularza.
 - Działa tylko tam, gdzie aplikacja działa na komputerze z Chrome i zalogowanym Claude Code (token z `setup-token` nie wystarcza). Na NAS-ie wyłączone (`CLUTTER_FORMS_ENABLED=false`).
 - Bez scrapingu i wywołań wewnętrznych API OLX/Vinted. Właściciel świadomie akceptuje ryzyko po stronie regulaminów serwisów.
 
@@ -87,7 +87,7 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | Z | Do | Kiedy |
 |---|---|---|
 | (brak) | PENDING | serwis wybrany przy zatwierdzeniu |
-| PENDING | ACTIVE | "oznacz jako wystawione": `url` i `listedAt` |
+| PENDING | ACTIVE | publikacja przez Claude z odczytanym linkiem albo "oznacz jako wystawione": `url` i `listedAt` |
 | ACTIVE | CLOSED | `closedAt` i `closeReason`: `SOLD` (opcjonalnie `soldPrice`), `EXPIRED` lub `WITHDRAWN` |
 | CLOSED | ACTIVE | "Wznów" z nowym linkiem i datą; tylko po `EXPIRED`/`WITHDRAWN` i gdy przedmiot nie jest `SOLD` |
 | CLOSED | ACTIVE | "Cofnij sprzedaż" (pomyłka); tylko po `SOLD`, link i `listedAt` bez zmian, dane zamknięcia wyczyszczone |
@@ -112,8 +112,8 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 - Port `FormFiller` (Claude w Chrome) używany przez moduł `form`.
 
 ### `form`
-- Trwała kolejka formularzy (tabela `form_filling`), jeden naraz, niezależnie od kolejki opisów i wycen. Status `Listing` się nie zmienia: "oznacz jako wystawione" robi właściciel.
-- Tylko przedmiot `APPROVED` z ogłoszeniem `PENDING` w danym serwisie. Treść per serwis: etykieta stanu z konfiguracji, awaryjne przycięcie tytułu/opisu na granicy słowa do limitów, zdjęcia bez EXIF (dłuższy bok ~1600 px) w kolejności `position`. Gabaryt wybiera właściciel.
+- Trwała kolejka formularzy (tabela `form_filling`), jeden naraz, niezależnie od kolejki opisów i wycen. Po publikacji z odczytanym linkiem `Listing` przechodzi w `ACTIVE`; bez linku "oznacz jako wystawione" robi właściciel. Uwagi zostają do kliknięcia "Sprawdzone".
+- Tylko przedmiot `APPROVED` z ogłoszeniem `PENDING` w danym serwisie. Treść per serwis: etykieta stanu z konfiguracji, awaryjne przycięcie tytułu/opisu na granicy słowa do limitów, zdjęcia bez EXIF (dłuższy bok ~1600 px) w kolejności `position`.
 
 ### `pricing`
 - AI zwraca listę znalezionych ofert; statystyki (liczba, min, max, średnia, mediana, kwartyle) liczy **Java**. Sugerowana cena to osobne pole.

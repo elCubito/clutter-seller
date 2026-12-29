@@ -19,8 +19,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * A form to fill in, and what became of it. There is at most one for an item and a marketplace, until the item is listed
- * there. Refers to the item only by id, because it belongs to another module.
+ * A form to fill in, and what became of it. There is at most one for an item and a marketplace, until the owner is
+ * done with it. Refers to the item only by id, because it belongs to another module.
  */
 @Entity
 @Table(name = "form_filling")

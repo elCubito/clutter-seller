@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 import com.clutterseller.item.Marketplace;
+import com.clutterseller.item.PackageSize;
 
 /**
  * What to put into the form for a new listing.
@@ -15,5 +16,6 @@ import com.clutterseller.item.Marketplace;
  * @param photos JPEG files in display order
  */
 public record ListingForm(Marketplace marketplace, URI address, String title, String description, BigDecimal price,
-		String condition, Map<String, String> attributes, List<List<String>> categories, List<byte[]> photos) {
+		String condition, PackageSize packageSize, Map<String, String> attributes, List<List<String>> categories,
+		List<byte[]> photos) {
 }

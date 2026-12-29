@@ -24,6 +24,7 @@ import com.clutterseller.item.FailureReason;
 import com.clutterseller.item.ItemCondition;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
+import com.clutterseller.item.PackageSize;
 import com.clutterseller.item.MarketplaceProperties.Form;
 import com.clutterseller.pricing.Offer;
 import org.junit.jupiter.api.Test;
@@ -157,11 +158,12 @@ class ClaudeCodeTest {
 	}
 
 	@Test
-	void reportsFilledFormAndPhotosThatDidNotFit() {
+	void reportsPublishedListingAndPhotosThatDidNotFit() {
 		FormFiller.Result result = new ClaudeCodeFormFiller(
 				new ClaudeCodeRunner(properties(fake("form"), Duration.ofSeconds(30)), JSON), JSON).fill(form(Marketplace.OLX, 9));
 
-		assertThat(result.outcome()).isEqualTo(FormFiller.Outcome.FILLED);
+		assertThat(result.outcome()).isEqualTo(FormFiller.Outcome.PUBLISHED);
+		assertThat(result.url()).startsWith("https://www.olx.pl/");
 		assertThat(result.toCheck()).containsExactly("Sprawdź kategorię.",
 				"Dodano tylko 8 z 9 zdjęć, bo więcej nie mieści się w formularzu.");
 	}
@@ -173,13 +175,14 @@ class ClaudeCodeTest {
 					new ClaudeCodeRunner(properties(fake("form"), Duration.ofSeconds(30)), JSON), JSON)
 					.fill(form(marketplace, 8));
 
+			assertThat(result.url() == null).isEqualTo(marketplace == Marketplace.VINTED);
 			assertThat(result.toCheck()).as(marketplace.name()).containsExactly("Sprawdź kategorię.");
 		}
 	}
 
 	private static ListingForm form(Marketplace marketplace, int photos) {
-		return new ListingForm(marketplace, URI.create("https://example.com/"), "Kurtka", "Ciepła.",
-				new BigDecimal("80"), "Używane", Map.of("Rozmiar", "M"), List.of(),
+		return new ListingForm(marketplace, URI.create("https://www." + marketplace.domain() + "/"), "Kurtka", "Ciepła.",
+				new BigDecimal("80"), "Używane", PackageSize.SMALL, Map.of("Rozmiar", "M"), List.of(),
 				Collections.nCopies(photos, new byte[] { 1 }));
 	}
 

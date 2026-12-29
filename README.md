@@ -7,7 +7,7 @@ A private, single-user app for quickly listing used items for sale.
    and package size.
 3. AI searches the web for similar offers; the app computes price statistics and suggests a price.
 4. Review and approve the draft on a PC, choosing the target services (OLX, Vinted).
-5. One click makes Claude fill in the "add listing" form of OLX or Vinted in your Chrome. A human always clicks "Publish".
+5. One click makes Claude fill in the "add listing" form of OLX or Vinted in your Chrome and publish it.
 6. "Moje ogłoszenia" shows what is listed, what has been sold and what still has to be closed on the other service.
 
 > **Status:** filling in the form has been used on the real OLX and Vinted. See [docs/PLAN.md](docs/PLAN.md) for the
@@ -50,22 +50,24 @@ as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is
 - **Phone:** **+ Nowy**, take photos, add a note about things a photo does not show (size, defects), send. The first
   photo is the main one. In the home network the app is at `http://<address of the PC>:8080` (`ipconfig` shows the
   address).
-- **Many items at once:** leave **Od razu wypełnij formularze** checked when sending. AI prepares the text and the price,
-  and the forms open one after another in Chrome on the PC, each in its own tab. Then go through the tabs, publish, and
-  paste the links in **Formularze**. An item without a price or with a too short text waits there for your decision.
+- **Many items at once:** leave the services under **Od razu wystaw** checked when sending. AI prepares the text and the
+  price, and Claude publishes the items one after another in Chrome on the PC, **without asking**. **Formularze** shows
+  the links and what to look at; correct a listing by editing it on the service, then click **Sprawdzone**. An item without a price or with a too short text waits there for your decision.
   **Zatrzymaj kolejkę** stops everything. Meanwhile Windows does not fall asleep, but a closed lid still puts it to sleep.
 - **One item with a review first:** uncheck the services when sending.
 - **PC:** open the item, correct the description and the price, choose the services, **Zatwierdź do wystawienia**.
-- **Listing:** click **Wystaw na OLX** or **Wystaw na Vinted** in the item. A new tab opens in Chrome and the form
-  fills in, which takes 1-3 minutes; do not touch that tab. Then check everything, choose the parcel and publish
-  yourself. The app lists what needs your attention. **Zatrzymaj** stops it.
-- **After publishing:** paste the link in the item and click **Oznacz jako wystawione**.
+- **Listing:** click **Wystaw na OLX** or **Wystaw na Vinted** in the item. A new tab opens in Chrome,
+  the form fills in and is published, which takes a few minutes; do not touch that tab. **Zatrzymaj** stops it.
+- **When Claude could not read the link or did not publish** (e.g. a required field is unclear or there is a fee):
+  finish in the tab in Chrome, paste the link and click **Oznacz jako wystawione**.
+- **Before "Wypełnij jeszcze raz":** check on the service that the listing is not there yet, or you get it twice.
 - **After a sale:** open the item, choose where it was sold, enter the final price and click **Zapisz sprzedaż** (or use
   **Sprzedane** in "Moje ogłoszenia"). If the item is also listed on the other service, it moves to
   "Do zamknięcia", as a reminder to end that listing.
 
-Claude opens a form only when you asked for it, by a click or when sending the photos, and is told never to publish, pay or change your contact details. It sees the
-whole page of the form, including your name and phone number. All statuses are changed by hand.
+Claude opens a form only when you asked for it, by a click or when sending the photos, and publishes only that item. It is told
+never to pay, promote or change your contact details; that is an instruction, not a technical barrier. It sees the whole
+page of the form, including your name and phone number. Sales and ended listings are recorded by hand.
 
 ## Updating
 

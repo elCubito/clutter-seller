@@ -137,13 +137,22 @@ export interface PriceDetails {
 }
 
 export type FormStatus =
-  'QUEUED' | 'RUNNING' | 'FILLED' | 'LOGIN_REQUIRED' | 'FAILED' | 'STOPPED' | 'OUTDATED';
+  | 'QUEUED'
+  | 'RUNNING'
+  | 'PUBLISHED'
+  | 'FILLED'
+  | 'LOGIN_REQUIRED'
+  | 'FAILED'
+  | 'STOPPED'
+  | 'OUTDATED';
 
 /** State of filling in the form of a marketplace in Chrome. */
 export interface FormFilling {
   supported: boolean;
   /** Null when nobody has asked for it. */
   status: FormStatus | null;
+  /** Link of the listing; null until it is recorded. */
+  url: string | null;
   failureReason: FailureReason | null;
   toCheck: string[];
   /** The queue of forms is paused. */
@@ -231,11 +240,12 @@ export class ItemsApi {
     return httpResource<FormFilling>(() => `${ITEMS}/${id()}/listings/${marketplace()}/form`);
   }
 
-  /** Queues the form to be filled in in Chrome on the computer where the server runs. */
+  /** Queues the form to be filled in and published in Chrome on the computer where the server runs. */
   fillForm(id: string, marketplace: Marketplace): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/form`, null);
   }
 
+  /** Also forgets a published form whose remarks the user has seen. */
   stopFillingForm(id: string, marketplace: Marketplace): Observable<void> {
     return this.http.delete<void>(`${ITEMS}/${id}/listings/${marketplace}/form`);
   }

@@ -4,7 +4,6 @@ import { addItem } from './items';
 
 test('reviews a draft, approves it and records where it was listed', async ({ page }, testInfo) => {
   const title = `Kurtka ${testInfo.project.name} ${Date.now()}`;
-  const link = `https://www.olx.pl/d/oferta/kurtka-${testInfo.project.name}-${Date.now()}.html`;
   await addItem(page);
 
   // The suggested price is filled in by itself.
@@ -40,18 +39,11 @@ test('reviews a draft, approves it and records where it was listed', async ({ pa
   await page.getByRole('button', { name: 'Zatwierdź do wystawienia' }).click();
 
   await page.getByRole('button', { name: 'Wystaw na OLX' }).click();
-  await expect(page.getByText('Formularz jest wypełniony.')).toBeVisible();
-  await expect(page.getByText('Sprawdź kategorię.')).toBeVisible();
-  await expectAccessible(page);
-
-  const linkField = page.getByLabel('Link do ogłoszenia na OLX');
-  await linkField.fill('https://example.com/kurtka');
-  await page.getByRole('button', { name: 'Oznacz jako wystawione' }).click();
-  await expect(page.getByRole('alert')).toContainText('To nie jest link do ogłoszenia');
-  await linkField.fill(link);
-  await page.getByRole('button', { name: 'Oznacz jako wystawione' }).click();
-
-  await expect(page.getByRole('link', { name: 'Otwórz na OLX' })).toHaveAttribute('href', link);
+  // Published and recorded without a further click.
+  await expect(page.getByRole('link', { name: 'Otwórz na OLX' })).toHaveAttribute(
+    'href',
+    /^https:\/\/www\.olx\.pl\//,
+  );
   await expect(page.locator('app-status-badge')).toHaveText('Wystawione');
   await expectAccessible(page);
 

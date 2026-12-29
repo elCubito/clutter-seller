@@ -10,7 +10,8 @@ const FORM = {
   price: 70,
   mainPhotoId: 'a',
   marketplace: 'OLX',
-  status: 'FILLED',
+  url: null,
+  status: 'PUBLISHED',
   failureReason: null,
   toCheck: [],
 };
@@ -71,6 +72,33 @@ describe('Forms', () => {
 
     const inputs = [...element.querySelectorAll('input')];
     expect(inputs.map((input) => input.value)).toEqual(['https://www.olx.pl/2']);
+  });
+
+  it('links to published listings until the user has checked them', async () => {
+    const url = 'https://www.olx.pl/1';
+    const { http, element, button } = await render({
+      forms: [{ ...FORM, url, toCheck: ['Sprawdź kategorię.'] }],
+    });
+    expect(element.textContent).toContain('Sprawdź kategorię.');
+    expect(element.querySelector(`a[href="${url}"]`)).not.toBeNull();
+    expect(element.querySelector('input')).toBeNull();
+
+    button('Sprawdzone').click();
+
+    http.expectOne({ method: 'DELETE', url: '/api/items/1/listings/OLX/form' });
+  });
+
+  it('asks before publishing again', async () => {
+    const { http, button } = await render({ forms: [{ ...FORM, status: 'FAILED' }] });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    button('Wypełnij jeszcze raz').click();
+    http.expectNone('/api/items/1/listings/OLX/form');
+
+    ask.mockReturnValue(true);
+    button('Wypełnij jeszcze raz').click();
+
+    http.expectOne({ method: 'POST', url: '/api/items/1/listings/OLX/form' });
+    ask.mockRestore();
   });
 
   it('points to items that need a decision', async () => {

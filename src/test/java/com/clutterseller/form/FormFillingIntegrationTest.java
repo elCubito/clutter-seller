@@ -40,6 +40,7 @@ import com.clutterseller.pricing.PriceResearchService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,7 +92,7 @@ class FormFillingIntegrationTest {
 	@Test
 	void fillsInTheFormAndTellsWhatToCheck() {
 		UUID id = approvedItem(Drafts.JACKET);
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of("Sprawdź kategorię.")));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of("Sprawdź kategorię.")));
 		assertThat(status(id, "olx")).bodyJson().isLenientlyEqualTo("{\"supported\":true,\"status\":null}");
 
 		assertThat(start(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
@@ -103,20 +104,86 @@ class FormFillingIntegrationTest {
 		assertThat(form.getValue().address()).hasToString("https://www.olx.pl/adding/");
 		assertThat(form.getValue().title()).isEqualTo(Drafts.JACKET.title());
 		assertThat(form.getValue().condition()).isEqualTo("Używane");
+		assertThat(form.getValue().packageSize()).isEqualTo(Drafts.JACKET.packageSize());
 		assertThat(form.getValue().price()).isEqualByComparingTo("80");
 		assertThat(form.getValue().attributes()).containsEntry("Marka", "Zara");
 		assertThat(form.getValue().categories()).containsExactly(List.of("Moda", "Ubrania damskie", "Kurtki"),
 				List.of("Moda", "Ubrania męskie", "Kurtki"));
 		assertThat(form.getValue().photos()).satisfiesExactly(photo -> assertThat(size(photo)).isEqualTo("1600x800"),
 				photo -> assertThat(size(photo)).isEqualTo("20x10"));
-		// The owner publishes and says so.
+		// Not published, so that is left to the owner.
 		assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.APPROVED);
+	}
+
+	@Test
+	void recordsPublishedListingAndKeepsTheRemarksUntilTheyAreSeen() {
+		UUID id = approvedItem(Drafts.JACKET);
+		String url = "https://www.olx.pl/" + id;
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.PUBLISHED, url, List.of("Sprawdź kategorię.")))
+				.willReturn(new FormFiller.Result(Outcome.PUBLISHED, "https://www.vinted.pl/" + id, List.of()));
+
+		start(id, "olx");
+
+		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson().isLenientlyEqualTo(
+				"{\"status\":\"PUBLISHED\",\"url\":\"%s\",\"toCheck\":[\"Sprawdź kategorię.\"]}".formatted(url)));
+		assertThat(itemService.get(id).listings().getFirst().url()).isEqualTo(url);
+		assertThat(start(id, "olx")).hasStatus(HttpStatus.CONFLICT);
+
+		start(id, "vinted");
+		await().untilAsserted(() -> assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.LISTED));
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().isLenientlyEqualTo("""
+				{"forms":[{"marketplace":"OLX","status":"PUBLISHED","url":"%s"},
+				          {"marketplace":"VINTED","status":"PUBLISHED"}]}
+				""".formatted(url));
+
+		assertThat(stop(id, "olx")).hasStatus(HttpStatus.NO_CONTENT);
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms[*].marketplace").asArray()
+				.containsExactly("VINTED");
+		assertThat(itemService.get(id).status()).isEqualTo(ItemStatus.LISTED);
+	}
+
+	@ParameterizedTest
+	@NullSource
+	@ValueSource(strings = "https://example.com/1")
+	void ownerEntersTheLinkThatIsMissing(String url) {
+		UUID id = approvedItem(Drafts.JACKET);
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.PUBLISHED, url, List.of()));
+
+		start(id, "olx");
+
+		awaitStatus(id, "olx", "PUBLISHED");
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms[0].url").isNull();
+		// It must stay known that it is published, or the owner could publish it twice.
+		stop(id, "olx");
+		itemService.reopen(id);
+		itemService.approve(id, Set.of(Marketplace.OLX));
+		awaitStatus(id, "olx", "PUBLISHED");
+
+		listingService.publish(id, Marketplace.OLX, "https://www.olx.pl/" + id);
+
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms").asArray().isEmpty();
+	}
+
+	@Test
+	void resumingDoesNotRepeatFormThatMayHaveBeenPublished() {
+		UUID id = approvedItem(Drafts.JACKET);
+		given(filler.fill(any())).willThrow(new AiException(FailureReason.RATE_LIMITED, "limit"))
+				.willReturn(new FormFiller.Result(Outcome.PUBLISHED, null, List.of()));
+		start(id, "olx");
+		awaitStatus(id, "olx", "FAILED");
+		start(id, "vinted");
+
+		mvc.delete().uri("/api/forms/pause").exchange();
+
+		awaitStatus(id, "vinted", "PUBLISHED");
+		assertThat(status(id, "olx")).bodyJson().extractingPath("$.status").isEqualTo("FAILED");
+		verify(filler, times(2)).fill(any());
 	}
 
 	@Test
 	void fillsInTheFormOfVinted() {
 		UUID id = approvedItem(Drafts.JACKET);
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 
 		assertThat(start(id, "vinted")).hasStatus(HttpStatus.ACCEPTED);
 
@@ -137,7 +204,7 @@ class FormFillingIntegrationTest {
 		CountDownLatch finish = new CountDownLatch(1);
 		given(filler.fill(any())).willAnswer(call -> {
 			finish.await();
-			return new FormFiller.Result(Outcome.FILLED, List.of());
+			return new FormFiller.Result(Outcome.FILLED, null, List.of());
 		});
 
 		assertThat(start(id, "olx")).hasStatus(HttpStatus.ACCEPTED);
@@ -168,8 +235,8 @@ class FormFillingIntegrationTest {
 		CountDownLatch bothQueued = new CountDownLatch(1);
 		given(filler.fill(any())).willAnswer(call -> {
 			bothQueued.await();
-			return new FormFiller.Result(Outcome.LOGIN_REQUIRED, List.of());
-		}).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+			return new FormFiller.Result(Outcome.LOGIN_REQUIRED, null, List.of());
+		}).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		start(id, "olx");
 		start(other, "olx");
 		bothQueued.countDown();
@@ -194,7 +261,7 @@ class FormFillingIntegrationTest {
 		CountDownLatch started = new CountDownLatch(1);
 		CountDownLatch interrupted = new CountDownLatch(1);
 		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted))
-				.willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+				.willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		start(id, "olx");
 		start(id, "vinted");
 		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
@@ -211,7 +278,7 @@ class FormFillingIntegrationTest {
 
 	@Test
 	void waitsForTheOwnerAfterRestart() {
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		mvc.post().uri("/api/forms/pause").exchange();
 		UUID wanted = wantedItem(Drafts.JACKET);
 		prices.complete(wanted, List.of(OFFER));
@@ -225,7 +292,7 @@ class FormFillingIntegrationTest {
 
 	@Test
 	void listsWantedItemWithoutReviewOnceThePriceIsKnown() {
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of("Sprawdź kategorię.")));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of("Sprawdź kategorię.")));
 		UUID id = wantedItem(Drafts.JACKET);
 		assertThat(mvc.get().uri("/api/forms")).bodyJson()
 				.isLenientlyEqualTo("{\"preparing\":1,\"toDecide\":[],\"forms\":[]}");
@@ -301,7 +368,7 @@ class FormFillingIntegrationTest {
 
 	@Test
 	void ownerCanReviewWantedItemAfterAll() {
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		UUID id = wantedItem(Drafts.JACKET);
 
 		assertThat(mvc.delete().uri("/api/items/{id}/automatic-approval", id)).hasStatus(HttpStatus.NO_CONTENT);
@@ -336,7 +403,7 @@ class FormFillingIntegrationTest {
 
 	@Test
 	void leavesWantedItemToTheOwnerWhenThereIsSomethingToDecide() {
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		UUID unknownPrice = wantedItem(Drafts.JACKET);
 		prices.complete(unknownPrice, List.of());
 		UUID tooShort = wantedItem(withTitle("Kurtka"));
@@ -364,7 +431,7 @@ class FormFillingIntegrationTest {
 	@Test
 	void warnsAboutFormFilledBeforeTheItemWasChanged() {
 		UUID id = approvedItem(Drafts.JACKET);
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		start(id, "olx");
 		await().untilAsserted(() -> assertThat(status(id, "olx")).bodyJson().extractingPath("$.status")
 				.isEqualTo("FILLED"));
@@ -383,7 +450,7 @@ class FormFillingIntegrationTest {
 		CountDownLatch started = new CountDownLatch(1);
 		CountDownLatch interrupted = new CountDownLatch(1);
 		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted))
-				.willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+				.willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		start(id, "olx");
 		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
@@ -402,7 +469,7 @@ class FormFillingIntegrationTest {
 		CountDownLatch started = new CountDownLatch(1);
 		CountDownLatch interrupted = new CountDownLatch(1);
 		given(filler.fill(any())).willAnswer(call -> waitForInterruption(started, interrupted))
-				.willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+				.willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 		start(id, "olx");
 		assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
@@ -461,7 +528,7 @@ class FormFillingIntegrationTest {
 		UUID id = approvedItem(new Draft(title, Drafts.JACKET.description(), Drafts.JACKET.condition(),
 				Drafts.JACKET.packageSize(), Drafts.JACKET.attributes(), Drafts.JACKET.categories(),
 				Drafts.JACKET.searchPhrases()));
-		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, List.of()));
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()));
 
 		start(id, "vinted");
 

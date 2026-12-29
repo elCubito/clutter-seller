@@ -12,6 +12,8 @@ export interface FormEntry {
   price: number;
   mainPhotoId: string;
   marketplace: Marketplace;
+  /** Link of the listing; null until it is recorded. */
+  url: string | null;
   status: FormStatus;
   failureReason: FailureReason | null;
   toCheck: string[];

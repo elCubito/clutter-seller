@@ -33,7 +33,7 @@ describe('FormFiller', () => {
       .flush({ supported: true, status: 'RUNNING', failureReason: null, toCheck: [] });
     await fixture.whenStable();
 
-    expect(element.textContent).toContain('Wypełniam formularz OLX');
+    expect(element.textContent).toContain('Wypełniam i publikuję formularz OLX');
     const buttons = element.querySelectorAll('button');
     expect([...buttons].map((button) => button.textContent!.trim())).toEqual(['Zatrzymaj']);
 
@@ -59,8 +59,8 @@ describe('FormFiller', () => {
     http.expectOne({ method: 'DELETE', url: URL });
   });
 
-  it('asks before filling in a second form', async () => {
-    const { http, element } = await render({ status: 'FILLED' });
+  it('asks before publishing a second time', async () => {
+    const { http, element } = await render({ status: 'PUBLISHED' });
     const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
 
     element.querySelector('button')!.click();
@@ -72,11 +72,31 @@ describe('FormFiller', () => {
     ask.mockRestore();
   });
 
-  it('shows remarks and leaves publishing to the user', async () => {
+  it('shows remarks and leaves an unpublished form to the user', async () => {
     const { element } = await render({ status: 'FILLED', toCheck: ['Sprawdź <b>kategorię</b>.'] });
 
-    expect(element.textContent).toContain('sam opublikuj');
+    expect(element.textContent).toContain('ale nieopublikowany');
     expect(element.querySelector('li')!.textContent).toBe('Sprawdź <b>kategorię</b>.');
+  });
+
+  it('tells when the listing is recorded', async () => {
+    const { http, fixture } = await render({ status: 'RUNNING' });
+    const listed = vi.fn();
+    fixture.componentInstance.listed.subscribe(listed);
+
+    fixture.nativeElement.querySelector('button').click();
+    http.expectOne({ method: 'DELETE', url: URL }).flush(null);
+    fixture.detectChanges();
+    http.expectOne({ method: 'GET', url: URL }).flush({
+      supported: true,
+      status: 'PUBLISHED',
+      url: 'https://www.olx.pl/1',
+      failureReason: null,
+      toCheck: [],
+    });
+    await fixture.whenStable();
+
+    expect(listed).toHaveBeenCalledOnce();
   });
 
   it('explains a failure of AI', async () => {
