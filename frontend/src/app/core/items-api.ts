@@ -230,6 +230,16 @@ export class ItemsApi {
     return this.http.delete<void>(`${ITEMS}/${id}/approval`);
   }
 
+  /** Gives up listing the item on a marketplace where it has not been published. */
+  dropMarketplace(id: string, marketplace: Marketplace): Observable<void> {
+    return this.http.delete<void>(`${ITEMS}/${id}/listings/${marketplace}`);
+  }
+
+  /** Has an approved item listed on one more marketplace. */
+  addMarketplace(id: string, marketplace: Marketplace): Observable<void> {
+    return this.http.put<void>(`${ITEMS}/${id}/listings/${marketplace}`, null);
+  }
+
   /** Records that the user has published the item. */
   publish(id: string, marketplace: Marketplace, url: string): Observable<void> {
     return this.http.post<void>(`${ITEMS}/${id}/listings/${marketplace}/publication`, { url });

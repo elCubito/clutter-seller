@@ -72,11 +72,12 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 | READY_FOR_REVIEW | PROCESSING | "Wygeneruj ponownie" |
 | READY_FOR_REVIEW | APPROVED | zatwierdzenie z min. jednym wybranym serwisem; samo po wycenie, jeśli właściciel wybrał serwisy przy wysyłaniu, cena jest znana, a tytuł i opis mają wymaganą długość; inaczej czeka na właściciela |
 | APPROVED | READY_FOR_REVIEW | edycja po zatwierdzeniu |
-| APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy wystawione, ≥1 `ACTIVE` |
+| APPROVED | LISTED | **wyliczane**: wszystkie wybrane serwisy wystawione, ≥1 `ACTIVE` (także po "Nie wystawiam na…") |
 | APPROVED | SOLD | **wyliczane**: sprzedane w jednym serwisie, zanim wystawiono w drugim |
-| APPROVED | ARCHIVED | **wyliczane**: ponowne zatwierdzenie bez niewystawionego serwisu, gdy drugie ogłoszenie jest zamknięte |
+| APPROVED | ARCHIVED | **wyliczane**: ponowne zatwierdzenie bez niewystawionego serwisu albo "Nie wystawiam na…", gdy drugie ogłoszenie jest zamknięte |
 | LISTED | SOLD | **wyliczane**: któreś ogłoszenie zamknięte jako `SOLD` |
 | LISTED | ARCHIVED | **wyliczane**: wszystkie ogłoszenia zamknięte, żadne jako `SOLD` |
+| LISTED, ARCHIVED | APPROVED | **wyliczane**: "Jednak wystaw na…" (dodany serwis czeka) |
 | ARCHIVED | LISTED | **wyliczane**: "Wznów" ogłoszenie |
 | SOLD | LISTED | **wyliczane**: "Cofnij sprzedaż", wszystkie wybrane serwisy wystawione |
 | SOLD | APPROVED | **wyliczane**: "Cofnij sprzedaż", w drugim serwisie jeszcze nie wystawiono |
@@ -86,7 +87,8 @@ Modularny monolit, pakiety według funkcji (`com.clutterseller.<moduł>`), porty
 
 | Z | Do | Kiedy |
 |---|---|---|
-| (brak) | PENDING | serwis wybrany przy zatwierdzeniu |
+| (brak) | PENDING | serwis wybrany przy zatwierdzeniu albo "Jednak wystaw na…" |
+| PENDING | (brak) | "Nie wystawiam na…"; nie dla jedynego serwisu przedmiotu |
 | PENDING | ACTIVE | publikacja przez Claude z odczytanym linkiem albo "oznacz jako wystawione": `url` i `listedAt` |
 | ACTIVE | CLOSED | `closedAt` i `closeReason`: `SOLD` (opcjonalnie `soldPrice`), `EXPIRED` lub `WITHDRAWN` |
 | CLOSED | ACTIVE | "Wznów" z nowym linkiem i datą; tylko po `EXPIRED`/`WITHDRAWN` i gdy przedmiot nie jest `SOLD` |

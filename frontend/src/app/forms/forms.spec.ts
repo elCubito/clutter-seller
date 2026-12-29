@@ -99,6 +99,14 @@ describe('Forms', () => {
     expect(button('Sprawdzone')).toBeDefined();
   });
 
+  it('gives up a marketplace', async () => {
+    const { http, button } = await render({ forms: [{ ...FORM, status: 'FILLED' }] });
+
+    button('Nie wystawiam na OLX').click();
+
+    http.expectOne({ method: 'DELETE', url: '/api/items/1/listings/OLX' });
+  });
+
   it('asks before publishing again', async () => {
     const { http, button } = await render({ forms: [{ ...FORM, status: 'FAILED' }] });
     const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);

@@ -29,6 +29,7 @@ import com.clutterseller.item.ItemService;
 import com.clutterseller.item.ItemStatus;
 import com.clutterseller.item.ItemSummary;
 import com.clutterseller.item.ItemWithdrawn;
+import com.clutterseller.item.ListingDropped;
 import com.clutterseller.item.ListingPublished;
 import com.clutterseller.item.ListingService;
 import com.clutterseller.item.ListingStatus;
@@ -312,6 +313,16 @@ class FormFillingService {
 		for (Marketplace marketplace : Marketplace.values()) {
 			stopWorking(event.itemId(), marketplace);
 		}
+	}
+
+	/** Only a form of which it is not known whether it was published stays, as a warning. */
+	@TransactionalEventListener
+	synchronized void forgetDropped(ListingDropped event) {
+		stopWorking(event.itemId(), event.marketplace());
+		transaction.executeWithoutResult(status -> jobs
+				.findByItemIdAndMarketplace(event.itemId(), event.marketplace())
+				.filter(job -> job.getStatus() == Status.FILLED || !job.isMaybePublished())
+				.ifPresent(jobs::delete));
 	}
 
 	/** Stops the form that is being filled in and starts no other until {@link #resume}. */

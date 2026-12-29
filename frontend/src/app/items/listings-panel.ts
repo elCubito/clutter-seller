@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe } from '@angular/common';
 import { Component, computed, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Listing, Marketplace } from '../core/items-api';
-import { MARKETPLACE_LABELS } from '../core/labels';
+import { MARKETPLACE_LABELS, MARKETPLACES } from '../core/labels';
 import { FormFiller } from './form-filler';
 
 /** Where an approved item is listed and where it still waits. */
@@ -62,9 +62,23 @@ import { FormFiller } from './form-filler';
                 placeholder="Po publikacji wklej tu link do ogłoszenia"
               />
               <button type="submit" [disabled]="busy()">Oznacz jako wystawione</button>
+              <button type="button" [disabled]="busy()" (click)="dropped.emit(listing.marketplace)">
+                Nie wystawiam na {{ name }}
+              </button>
             </form>
           }
         </div>
+      }
+      @if (!sold()) {
+        @for (marketplace of skipped(); track marketplace) {
+          <div class="row">
+            <strong>{{ labels[marketplace] }}</strong>
+            <span class="badge neutral">Nie wystawiam</span>
+            <button type="button" [disabled]="busy()" (click)="added.emit(marketplace)">
+              Jednak wystaw na {{ labels[marketplace] }}
+            </button>
+          </div>
+        }
       }
       @if (sold()) {
         <p class="muted">
@@ -96,6 +110,13 @@ export class ListingsPanel {
   /** Claude has published an item, and its link is recorded. */
   readonly listed = output();
 
+  /** The user does not want to list the item there. */
+  readonly dropped = output<Marketplace>();
+  readonly added = output<Marketplace>();
+
+  protected readonly skipped = computed(() =>
+    MARKETPLACES.filter((each) => !this.listings().some(({ marketplace }) => marketplace === each)),
+  );
   protected readonly sold = computed(() =>
     this.listings().some(({ closeReason }) => closeReason === 'SOLD'),
   );

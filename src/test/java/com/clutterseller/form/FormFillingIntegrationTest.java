@@ -185,6 +185,33 @@ class FormFillingIntegrationTest {
 	}
 
 	@Test
+	void ownerGivesUpMarketplace() {
+		UUID id = approvedItem(Drafts.JACKET);
+		given(filler.fill(any())).willReturn(new FormFiller.Result(Outcome.FILLED, null, List.of()))
+				.willThrow(new AiException(FailureReason.TIMEOUT, "timeout"));
+		start(id, "vinted");
+		awaitStatus(id, "vinted", "FILLED");
+
+		assertThat(drop(id, "VINTED")).hasStatus(HttpStatus.NO_CONTENT);
+
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().extractingPath("$.forms").asArray().isEmpty();
+		assertThat(drop(id, "OLX")).hasStatus(HttpStatus.CONFLICT)
+				.bodyJson().extractingPath("$.reason").isEqualTo("ONLY_MARKETPLACE");
+
+		assertThat(mvc.put().uri("/api/items/{id}/listings/VINTED", id)).hasStatus(HttpStatus.NO_CONTENT);
+		start(id, "vinted");
+		awaitStatus(id, "vinted", "FAILED");
+		drop(id, "VINTED");
+		// It may have been published before the time ran out.
+		assertThat(mvc.get().uri("/api/forms")).bodyJson().isLenientlyEqualTo(
+				"{\"forms\":[{\"marketplace\":\"VINTED\",\"unwanted\":true}]}");
+	}
+
+	private MvcTestResult drop(UUID id, String marketplace) {
+		return mvc.delete().uri("/api/items/{id}/listings/{marketplace}", id, marketplace).exchange();
+	}
+
+	@Test
 	void saleStopsTheOtherFormAndWarnsThatItMayBeOnline() throws InterruptedException {
 		UUID id = approvedItem(Drafts.JACKET);
 		listingService.publish(id, Marketplace.OLX, "https://www.olx.pl/" + id);

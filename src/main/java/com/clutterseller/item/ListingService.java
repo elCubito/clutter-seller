@@ -55,6 +55,19 @@ public class ListingService {
 		events.publishEvent(new ListingPublished(itemId, marketplace));
 	}
 
+	/** Gives up listing the item on a marketplace where it has not been published. */
+	@Transactional
+	public void drop(UUID itemId, Marketplace marketplace) {
+		change(itemId, (item, now) -> item.dropMarketplace(marketplace, now));
+		events.publishEvent(new ListingDropped(itemId, marketplace));
+	}
+
+	/** Has an approved item listed on one more marketplace. */
+	@Transactional
+	public void add(UUID itemId, Marketplace marketplace) {
+		change(itemId, (item, now) -> item.addMarketplace(marketplace, now));
+	}
+
 	/** Corrects the link of an active listing. */
 	@Transactional
 	public void changeUrl(UUID itemId, Marketplace marketplace, String url) {

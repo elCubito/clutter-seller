@@ -61,6 +61,8 @@ as in Claude Code (`claude`, then `/login`; a token from `claude setup-token` is
 - **When Claude could not read the link or did not publish** (e.g. a required field is unclear or there is a fee):
   finish in the tab in Chrome, paste the link and click **Oznacz jako wystawione**.
 - **Before "Wypełnij jeszcze raz":** check on the service that the listing is not there yet, or you get it twice.
+- **Not on this service after all:** click **Nie wystawiam na Vinted** (or OLX) in the item or in **Formularze**. The item
+  then waits only for the other service. **Jednak wystaw na…** in the item brings it back.
 - **After a sale:** open the item, choose where it was sold, enter the final price and click **Zapisz sprzedaż** (or use
   **Sprzedane** in "Moje ogłoszenia"). If the item is also listed on the other service, it moves to
   "Do zamknięcia", as a reminder to end that listing.
@@ -147,6 +149,7 @@ value), which protects against CSRF. Errors are `application/problem+json` (RFC 
 | `PUT` | `/api/items/{id}/draft` | Save the draft and the price: `{"version", "draft", "price"}` |
 | `POST`, `DELETE` | `/api/items/{id}/approval` | Approve for `{"marketplaces": ["OLX", "VINTED"]}`; take back for editing |
 | `DELETE` | `/api/items/{id}/automatic-approval` | Review an item sent with `marketplaces` after all |
+| `PUT`, `DELETE` | `/api/items/{id}/listings/{marketplace}` | List on one more marketplace; give up one where it is not published |
 | `POST` | `/api/items/{id}/listings/{marketplace}/publication` | Published: `{"url"}` |
 | `PUT` | `…/url` | Correct the link: `{"url"}` |
 | `GET`, `POST`, `DELETE` | `…/form` | State of filling in the form in Chrome; queue it; stop it |
