@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import com.clutterseller.form.FormFilling.Status;
 import com.clutterseller.item.FailureReason;
@@ -19,8 +20,8 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * A form to fill in, and what became of it. There is at most one for an item and a marketplace, until the item is listed
- * there. Refers to the item only by id, because it belongs to another module.
+ * A form to fill in, and what became of it. There is at most one for an item and a marketplace, until the owner is
+ * done with it. Refers to the item only by id, because it belongs to another module.
  */
 @Entity
 @Table(name = "form_filling")
@@ -51,6 +52,10 @@ class FormJob {
 	@JdbcTypeCode(SqlTypes.JSON)
 	@Column(name = "to_check", nullable = false)
 	private List<String> toCheck;
+
+	/** Work on it has begun at some point, so the item may be online even if the form failed or was stopped. */
+	@Column(name = "maybe_published", nullable = false)
+	private boolean maybePublished;
 
 	/** Of the content the form was filled in with; null before that. */
 	@Column(length = 64)
@@ -85,6 +90,7 @@ class FormJob {
 	void start(String contentFingerprint) {
 		change(Status.RUNNING, null, List.of());
 		this.fingerprint = Objects.requireNonNull(contentFingerprint);
+		this.maybePublished = true;
 	}
 
 	void stop() {
@@ -93,6 +99,13 @@ class FormJob {
 
 	void finish(Status result, List<String> remarks) {
 		change(result, null, remarks);
+		if (result == Status.LOGIN_REQUIRED) {
+			this.maybePublished = false;
+		}
+	}
+
+	void addRemark(String remark) {
+		this.toCheck = Stream.concat(toCheck.stream(), Stream.of(remark)).toList();
 	}
 
 	void fail(FailureReason reason) {
@@ -112,6 +125,10 @@ class FormJob {
 	/** Status in view of the present content of the item. */
 	Status statusFor(FormContent current) {
 		return status == Status.FILLED && !current.fingerprint().equals(fingerprint) ? Status.OUTDATED : status;
+	}
+
+	boolean isMaybePublished() {
+		return maybePublished;
 	}
 
 	UUID getId() {

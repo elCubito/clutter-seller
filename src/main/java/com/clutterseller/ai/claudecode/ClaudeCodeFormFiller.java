@@ -67,7 +67,7 @@ class ClaudeCodeFormFiller implements FormFiller {
 				toCheck.add("Dodano tylko %d z %d zdjęć, bo więcej nie mieści się w formularzu."
 						.formatted(photos.size(), form.photos().size()));
 			}
-			return new Result(Outcome.valueOf(filled.status()), List.copyOf(toCheck));
+			return new Result(Outcome.valueOf(filled.status()), filled.url(), List.copyOf(toCheck));
 		}
 		catch (JacksonException | IllegalArgumentException | NullPointerException e) {
 			throw new AiException(FailureReason.INVALID_OUTPUT, "Unusable report: " + e.getMessage(), e);
@@ -80,6 +80,7 @@ class ClaudeCodeFormFiller implements FormFiller {
 		item.put("description", form.description());
 		item.put("price", form.price());
 		item.put("condition", form.condition());
+		item.put("packageSize", form.packageSize());
 		item.put("attributes", form.attributes());
 		item.put("categorySuggestions", form.categories());
 		return jsonMapper.writerWithDefaultPrettyPrinter().writeValueAsString(item);
@@ -90,7 +91,7 @@ class ClaudeCodeFormFiller implements FormFiller {
 	}
 
 	/** Mirrors {@code prompts/form-schema.json}. */
-	private record FilledForm(String status, List<String> toCheck) {
+	private record FilledForm(String status, String url, List<String> toCheck) {
 	}
 
 }

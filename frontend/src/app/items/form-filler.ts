@@ -1,16 +1,17 @@
-import { Component, computed, inject, input, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, effect, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { finalize, Observable } from 'rxjs';
 import { autoReload } from '../core/auto-reload';
 import { errorMessage } from '../core/error-message';
 import { isUnfinished } from '../core/forms-api';
 import { ItemsApi, Marketplace } from '../core/items-api';
-import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
+import { FORM_FAILURES, MARKETPLACE_LABELS, REPEAT_QUESTION } from '../core/labels';
 
-/** Starts filling in the form of a marketplace in Chrome and shows how it went. */
+/** Has the form of a marketplace filled in and published in Chrome and shows how it went. */
 @Component({
   selector: 'app-form-filler',
-  imports: [RouterLink],
+  imports: [NgTemplateOutlet, RouterLink],
   template: `
     @if (state(); as state) {
       @if (state.supported) {
@@ -21,38 +22,40 @@ import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
                 Formularz czeka, bo kolejka jest wstrzymana. Wznowisz ją w
                 <a routerLink="/forms">Formularzach</a>.
               } @else {
-                Formularz czeka w kolejce i wypełni się sam.
+                Formularz czeka w kolejce. Wypełni się i opublikuje sam.
               }
             </p>
             <button type="button" [disabled]="busy()" (click)="stop()">Usuń z kolejki</button>
           }
           @case ('RUNNING') {
             <p class="notice" role="status">
-              Wypełniam formularz {{ name() }} w Chrome na komputerze. Trwa to zwykle 1–3 minuty.
-              Nie zamykaj karty i nic w niej nie klikaj.
+              Wypełniam i publikuję formularz {{ name() }} w Chrome na komputerze. Trwa to zwykle
+              kilka minut. Nie zamykaj karty i nic w niej nie klikaj.
             </p>
             <button type="button" [disabled]="busy()" (click)="stop()">Zatrzymaj</button>
           }
           @case ('STOPPED') {
             <p class="notice" role="status">
-              Wypełnianie zatrzymane. Formularz może być wypełniony tylko częściowo, więc zamknij
-              jego kartę w Chrome.
+              Wypełnianie zatrzymane. Sprawdź kartę w Chrome: formularz może być wypełniony
+              częściowo albo już opublikowany.
             </p>
+          }
+          @case ('PUBLISHED') {
+            <div class="notice" role="status">
+              <p>
+                <strong>Ogłoszenie zostało wysłane</strong>, ale brakuje linku do niego. Znajdź je
+                na {{ name() }} i wklej link tutaj.
+              </p>
+              <ng-container [ngTemplateOutlet]="remarks" />
+            </div>
           }
           @case ('FILLED') {
             <div class="notice" role="status">
               <p>
-                <strong>Formularz jest wypełniony.</strong> Przejdź do karty {{ name() }} w Chrome,
-                sprawdź go i sam opublikuj. Potem wklej tu link.
+                <strong>Formularz jest wypełniony, ale nieopublikowany.</strong> Dokończ go w karcie
+                {{ name() }} w Chrome, a potem wklej tu link.
               </p>
-              @if (state.toCheck.length > 0) {
-                <p>Zwróć uwagę:</p>
-                <ul>
-                  @for (remark of state.toCheck; track $index) {
-                    <li>{{ remark }}</li>
-                  }
-                </ul>
-              }
+              <ng-container [ngTemplateOutlet]="remarks" />
             </div>
           }
           @case ('OUTDATED') {
@@ -76,16 +79,19 @@ import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
                     : 'Nie udało się wypełnić formularza. Sprawdź kartę w Chrome.'
                 }}
               </p>
-              @if (state.toCheck.length > 0) {
-                <ul>
-                  @for (remark of state.toCheck; track $index) {
-                    <li>{{ remark }}</li>
-                  }
-                </ul>
-              }
+              <ng-container [ngTemplateOutlet]="remarks" />
             </div>
           }
         }
+        <ng-template #remarks>
+          @if (state.toCheck.length > 0) {
+            <ul>
+              @for (remark of state.toCheck; track $index) {
+                <li>{{ remark }}</li>
+              }
+            </ul>
+          }
+        </ng-template>
         @if (!isUnfinished(state.status)) {
           <button
             type="button"
@@ -121,6 +127,8 @@ export class FormFiller {
 
   readonly itemId = input.required<string>();
   readonly marketplace = input.required<Marketplace>();
+  /** The item is published and its link is recorded. */
+  readonly listed = output();
 
   protected readonly filling = this.api.formFilling(this.itemId, this.marketplace);
   /** Reading the value of a failed resource throws. */
@@ -136,14 +144,18 @@ export class FormFiller {
 
   constructor() {
     autoReload(this.filling, ({ status }) => (isUnfinished(status) ? 2_000 : null));
+    effect(() => {
+      if (this.state()?.url) {
+        this.listed.emit();
+      }
+    });
   }
 
   protected start(): void {
-    if (
-      this.state()?.status !== 'FILLED' ||
-      confirm('Formularz jest już wypełniony. Otworzyć i wypełnić drugi od nowa?')
-    ) {
-      this.run(this.api.fillForm(this.itemId(), this.marketplace()));
+    const status = this.state()?.status;
+    const repeat = !!status && status !== 'LOGIN_REQUIRED';
+    if (!repeat || confirm(REPEAT_QUESTION)) {
+      this.run(this.api.fillForm(this.itemId(), this.marketplace(), repeat));
     }
   }
 
@@ -156,7 +168,11 @@ export class FormFiller {
     this.error.set('');
     request.pipe(finalize(() => this.busy.set(false))).subscribe({
       next: () => this.filling.reload(),
-      error: (error: unknown) => this.error.set(errorMessage(error)),
+      error: (error: unknown) => {
+        this.error.set(errorMessage(error));
+        // What was shown may be out of date.
+        this.filling.reload();
+      },
     });
   }
 }

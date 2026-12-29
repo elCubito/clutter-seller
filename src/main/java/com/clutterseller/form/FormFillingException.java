@@ -12,6 +12,9 @@ class FormFillingException extends RuntimeException {
 		/** The item is not approved, or not for this marketplace, or already listed there. */
 		NOT_PENDING,
 
+		/** An earlier attempt may have published the item, and the owner has not confirmed another one. */
+		MAYBE_PUBLISHED,
+
 		/** The marketplace would not accept the title or the description. */
 		TEXT_TOO_SHORT
 

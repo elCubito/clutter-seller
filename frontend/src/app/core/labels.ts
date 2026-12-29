@@ -19,6 +19,10 @@ export const MARKETPLACES: readonly Marketplace[] = ['OLX', 'VINTED'];
 
 export const MARKETPLACE_LABELS: Record<Marketplace, string> = { OLX: 'OLX', VINTED: 'Vinted' };
 
+/** Asked before filling in a form again that may have been published already. */
+export const REPEAT_QUESTION =
+  'Sprawdź najpierw w serwisie, czy ogłoszenie nie zostało już dodane. Wypełnić formularz i opublikować od nowa?';
+
 export const FORM_FAILURES: Record<FailureReason, string> = {
   INVALID_OUTPUT: 'AI nie dokończyło formularza. Sprawdź kartę w Chrome albo spróbuj ponownie.',
   TIMEOUT: 'Wypełnianie trwało za długo. Sprawdź kartę w Chrome albo spróbuj ponownie.',

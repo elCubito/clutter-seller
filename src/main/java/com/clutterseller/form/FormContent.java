@@ -18,6 +18,7 @@ import com.clutterseller.item.ItemStatus;
 import com.clutterseller.item.ListingStatus;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
+import com.clutterseller.item.PackageSize;
 import com.clutterseller.photo.PhotoDetails;
 
 /**
@@ -27,8 +28,8 @@ import com.clutterseller.photo.PhotoDetails;
  * @param categories suggested paths, the most likely first
  * @param photoIds in display order
  */
-record FormContent(String title, String description, BigDecimal price, String condition, Map<String, String> attributes,
-		List<List<String>> categories, List<UUID> photoIds) {
+record FormContent(String title, String description, BigDecimal price, String condition, PackageSize packageSize,
+		Map<String, String> attributes, List<List<String>> categories, List<UUID> photoIds) {
 
 	/**
 	 * @throws FormFillingException when the item does not wait to be listed there
@@ -41,7 +42,7 @@ record FormContent(String title, String description, BigDecimal price, String co
 		Draft draft = item.draft();
 		return new FormContent(TextLimit.apply(draft.title(), form.titleMaxLength()),
 				TextLimit.apply(draft.description(), form.descriptionMaxLength()), item.price(),
-				form.conditions().get(draft.condition()), draft.attributes(),
+				form.conditions().get(draft.condition()), draft.packageSize(), draft.attributes(),
 				categories(draft.categories().get(marketplace)), item.photos().stream().map(PhotoDetails::id).toList());
 	}
 
@@ -54,8 +55,8 @@ record FormContent(String title, String description, BigDecimal price, String co
 	/** Short text that is different for a different content. */
 	String fingerprint() {
 		// 80 and 80.00 are the same price.
-		FormContent normalized = new FormContent(title, description, price.stripTrailingZeros(), condition, attributes,
-				categories, photoIds);
+		FormContent normalized = new FormContent(title, description, price.stripTrailingZeros(), condition, packageSize,
+				attributes, categories, photoIds);
 		try {
 			byte[] hash = MessageDigest.getInstance("SHA-256")
 					.digest(normalized.toString().getBytes(StandardCharsets.UTF_8));

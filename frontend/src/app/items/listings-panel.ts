@@ -42,7 +42,11 @@ import { FormFiller } from './form-filler';
             }
           </div>
           @if (listing.status === 'PENDING' && !sold()) {
-            <app-form-filler [itemId]="itemId()" [marketplace]="listing.marketplace" />
+            <app-form-filler
+              [itemId]="itemId()"
+              [marketplace]="listing.marketplace"
+              (listed)="listed.emit()"
+            />
             <form
               class="row"
               (submit)="
@@ -88,6 +92,9 @@ export class ListingsPanel {
   readonly listings = input.required<Listing[]>();
   readonly busy = input(false);
   readonly published = output<{ marketplace: Marketplace; url: string }>();
+
+  /** Claude has published an item, and its link is recorded. */
+  readonly listed = output();
 
   protected readonly sold = computed(() =>
     this.listings().some(({ closeReason }) => closeReason === 'SOLD'),

@@ -6,12 +6,12 @@ import { autoReload } from '../core/auto-reload';
 import { errorMessage } from '../core/error-message';
 import { FormEntry, FormOverview, FormsApi, isUnfinished, PauseReason } from '../core/forms-api';
 import { FormStatus, ItemsApi, thumbnailUrl } from '../core/items-api';
-import { FORM_FAILURES, MARKETPLACE_LABELS } from '../core/labels';
+import { FORM_FAILURES, MARKETPLACE_LABELS, REPEAT_QUESTION } from '../core/labels';
 
 const PAUSES: Record<PauseReason, string> = {
   OWNER: 'Kolejka jest zatrzymana.',
   RESTART: 'Aplikacja została uruchomiona ponownie, a część formularzy jeszcze czeka.',
-  RATE_LIMITED: 'Skończył się limit subskrypcji Claude. Wznów kolejkę, gdy się odnowi.',
+  RATE_LIMITED: 'Skończył się limit subskrypcji Claude. Gdy się odnowi, wznów kolejkę.',
   LOGIN_REQUIRED:
     'Serwis prosi o zalogowanie lub potwierdzenie, że jesteś człowiekiem. Zrób to w Chrome na komputerze i wznów kolejkę.',
   UNAVAILABLE:
@@ -20,15 +20,16 @@ const PAUSES: Record<PauseReason, string> = {
 
 const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
   QUEUED: { text: 'W kolejce', kind: 'neutral' },
-  RUNNING: { text: 'Wypełnia się…', kind: 'warn' },
-  FILLED: { text: 'Do sprawdzenia', kind: '' },
+  RUNNING: { text: 'Wystawia się…', kind: 'warn' },
+  PUBLISHED: { text: 'Opublikowany', kind: '' },
+  FILLED: { text: 'Nieopublikowany', kind: 'error' },
   LOGIN_REQUIRED: { text: 'Trzeba się zalogować', kind: 'error' },
   FAILED: { text: 'Nie udało się', kind: 'error' },
   STOPPED: { text: 'Zatrzymany', kind: 'neutral' },
   OUTDATED: { text: 'Nieaktualny', kind: 'error' },
 };
 
-/** Forms filled in by Claude, to be checked and published one after another, and those still waiting. */
+/** Forms published by Claude, with remarks about them, those that need the user, and those still waiting. */
 @Component({
   selector: 'app-forms',
   imports: [CurrencyPipe, RouterLink],
@@ -101,8 +102,21 @@ const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
                     }}
                   </p>
                 }
-                @if (form.status === 'OUTDATED' || form.status === 'STOPPED') {
-                  <p>Zamknij jego kartę w Chrome, zanim wypełnisz go jeszcze raz.</p>
+                @if (form.unwanted) {
+                  <p>
+                    Ten przedmiot nie jest już do wystawienia na {{ name }}, ale ogłoszenie mogło
+                    tam zostać dodane. Sprawdź to i w razie potrzeby zakończ je w serwisie.
+                  </p>
+                } @else if (form.status === 'PUBLISHED' && !form.url) {
+                  <p>
+                    Nie udało się odczytać linku. Znajdź ogłoszenie na {{ name }} i wklej go tutaj.
+                  </p>
+                }
+                @if (form.status === 'FILLED' && !form.unwanted) {
+                  <p>Dokończ go w karcie Chrome na komputerze, a potem wklej link.</p>
+                }
+                @if (!form.unwanted && (form.status === 'OUTDATED' || form.status === 'STOPPED')) {
+                  <p>Sprawdź jego kartę w Chrome i zamknij ją, zanim wypełnisz go jeszcze raz.</p>
                 }
                 @if (form.toCheck.length > 0) {
                   <ul>
@@ -111,7 +125,18 @@ const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
                     }
                   </ul>
                 }
-                @if (form.status !== 'QUEUED' && form.status !== 'RUNNING') {
+                @if (form.url; as url) {
+                  <div class="row">
+                    <a [href]="url" target="_blank" rel="noopener noreferrer">
+                      Otwórz na {{ name }} ↗
+                    </a>
+                    <button type="button" [disabled]="busy()" (click)="stop(form)">
+                      Sprawdzone
+                    </button>
+                  </div>
+                } @else if (form.unwanted) {
+                  <button type="button" [disabled]="busy()" (click)="stop(form)">Sprawdzone</button>
+                } @else if (form.status !== 'QUEUED' && form.status !== 'RUNNING') {
                   <form class="row" (submit)="$event.preventDefault(); publish(form, link.value)">
                     <input
                       #link
@@ -121,11 +146,9 @@ const STATUSES: Record<FormStatus, { text: string; kind: string }> = {
                       placeholder="Po publikacji wklej tu link"
                     />
                     <button type="submit" [disabled]="busy()">Oznacz jako wystawione</button>
-                    @if (form.status !== 'FILLED') {
-                      <button type="button" [disabled]="busy()" (click)="fill(form)">
-                        Wypełnij jeszcze raz
-                      </button>
-                    }
+                    <button type="button" [disabled]="busy()" (click)="fill(form)">
+                      Wypełnij jeszcze raz
+                    </button>
                   </form>
                 } @else {
                   <button type="button" [disabled]="busy()" (click)="stop(form)">
@@ -193,9 +216,9 @@ export class Forms {
   );
   protected readonly summary = computed(() => {
     const { pause, preparing, forms } = this.shown()!;
-    const filled = forms.filter(({ status }) => status === 'FILLED').length;
+    const published = forms.filter(({ status }) => status === 'PUBLISHED').length;
     const counts = [
-      filled && `do sprawdzenia: ${filled}`,
+      published && `do sprawdzenia: ${published}`,
       this.unfinished() && `w kolejce: ${this.unfinished()}`,
       preparing && `AI przygotowuje przedmioty: ${preparing}`,
     ].filter(Boolean);
@@ -227,8 +250,11 @@ export class Forms {
     this.run(this.api.resume());
   }
 
-  protected fill({ itemId, marketplace }: FormEntry): void {
-    this.run(this.items.fillForm(itemId, marketplace));
+  protected fill({ itemId, marketplace, status }: FormEntry): void {
+    const repeat = status !== 'LOGIN_REQUIRED';
+    if (!repeat || confirm(REPEAT_QUESTION)) {
+      this.run(this.items.fillForm(itemId, marketplace, repeat));
+    }
   }
 
   protected stop({ itemId, marketplace }: FormEntry): void {

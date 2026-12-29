@@ -76,8 +76,9 @@ import { StatusBadge } from './status-badge';
           @if (current.approvedAutomatically) {
             <div class="notice" role="status">
               <p>
-                Gdy tylko będzie znana cena, formularze ({{ names(current.wantedMarketplaces) }})
-                zaczną wypełniać się same.
+                Gdy tylko będzie znana cena, przedmiot zostanie sam opublikowany ({{
+                  names(current.wantedMarketplaces)
+                }}).
               </p>
               <button type="button" [disabled]="locked()" (click)="leaveToUser()">
                 Najpierw sam sprawdzę
@@ -85,7 +86,7 @@ import { StatusBadge } from './status-badge';
             </div>
           } @else if (current.wantedMarketplaces.length > 0) {
             <p class="notice" role="status">
-              Sprawdź opis i cenę. Po zatwierdzeniu formularze wypełnią się same.
+              Sprawdź opis i cenę. Po zatwierdzeniu przedmiot zostanie sam opublikowany.
             </p>
           }
           <app-price-card [itemId]="current.id" (suggested)="suggestedPrice.set($event)" />
@@ -108,6 +109,7 @@ import { StatusBadge } from './status-badge';
               [listings]="current.listings"
               [busy]="locked()"
               (published)="publish($event.marketplace, $event.url)"
+              (listed)="item.reload()"
             />
           }
           @if (canBeSold(current)) {

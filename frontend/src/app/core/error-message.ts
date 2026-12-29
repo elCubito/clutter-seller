@@ -19,6 +19,8 @@ const LINK_REASONS: Record<string, string> = {
 };
 
 const FORM_REASONS: Record<string, string> = {
+  MAYBE_PUBLISHED:
+    'To ogłoszenie mogło już zostać dodane. Sprawdź to w serwisie, zanim wypełnisz formularz jeszcze raz.',
   FORMS_UNSUPPORTED: 'Tego formularza aplikacja nie potrafi wypełnić.',
   TEXT_TOO_SHORT:
     'Tytuł lub opis jest za krótki dla tego serwisu (OLX wymaga 16 znaków tytułu i 40 opisu). Popraw opis i zatwierdź ponownie.',

@@ -48,7 +48,7 @@ public class ListingService {
 		this.clock = clock;
 	}
 
-	/** Records that the owner published the item on a marketplace. */
+	/** Records that the item is published on a marketplace. */
 	@Transactional
 	public void publish(UUID itemId, Marketplace marketplace, String url) {
 		change(itemId, (item, now) -> item.recordListing(marketplace, url, now));
@@ -68,6 +68,7 @@ public class ListingService {
 	@Transactional
 	public void sell(UUID itemId, Marketplace marketplace, BigDecimal price) {
 		change(itemId, (item, now) -> item.recordSale(marketplace, price, now));
+		events.publishEvent(new ItemWithdrawn(itemId));
 	}
 
 	@Transactional

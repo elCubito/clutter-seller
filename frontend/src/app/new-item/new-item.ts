@@ -92,7 +92,7 @@ interface PickedPhoto {
       }
       @if (photos().length > 0 && supported().length > 0) {
         <fieldset [disabled]="sending()">
-          <legend>Od razu wypełnij formularze</legend>
+          <legend>Od razu wystaw</legend>
           <div class="row">
             @for (marketplace of supported(); track marketplace) {
               <label class="row">
@@ -106,8 +106,9 @@ interface PickedPhoto {
             }
           </div>
           <p class="muted">
-            Opis i cenę ustali AI, a formularze otworzą się w Chrome na komputerze. Sprawdzasz je i
-            publikujesz sam. Bez zaznaczenia najpierw przejrzysz opis w aplikacji.
+            Opis i cenę ustali AI, a Claude opublikuje ogłoszenia w Chrome na komputerze, bez
+            pytania. Poprawisz je potem w serwisie. Bez zaznaczenia najpierw przejrzysz opis w
+            aplikacji.
           </p>
         </fieldset>
       }

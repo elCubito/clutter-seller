@@ -2,9 +2,11 @@ package com.clutterseller.form;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +30,8 @@ import com.clutterseller.item.ItemStatus;
 import com.clutterseller.item.ItemSummary;
 import com.clutterseller.item.ItemWithdrawn;
 import com.clutterseller.item.ListingPublished;
+import com.clutterseller.item.ListingService;
+import com.clutterseller.item.ListingStatus;
 import com.clutterseller.item.Marketplace;
 import com.clutterseller.item.MarketplaceProperties;
 import com.clutterseller.photo.PhotoService;
@@ -43,8 +47,8 @@ import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Queue of forms to fill in. They are filled in one at a time, but without waiting for the other AI work. The queue is
- * kept in the database, so the list of forms waiting for the owner survives a restart.
+ * Queue of forms to fill in and publish. They are filled in one at a time, but without waiting for the other AI work.
+ * The queue is kept in the database, so the list of forms with remarks for the owner survives a restart.
  *
  * <p>Everything that changes the queue holds the lock of this object. Filling in itself does not.
  */
@@ -58,11 +62,16 @@ class FormFillingService {
 
 	private static final String TOO_SHORT = "Tytuł lub opis jest za krótki dla tego serwisu. Popraw go w przedmiocie.";
 
+	private static final Set<ItemStatus> REVIEWED = EnumSet.of(ItemStatus.APPROVED, ItemStatus.LISTED, ItemStatus.SOLD,
+			ItemStatus.ARCHIVED);
+
 	private final FormFiller filler;
 
 	private final FormJobRepository jobs;
 
 	private final ItemService itemService;
+
+	private final ListingService listingService;
 
 	private final PhotoService photoService;
 
@@ -80,20 +89,24 @@ class FormFillingService {
 	/** Null when the queue is not paused. */
 	private Pause pause;
 
-	/** The form that could not be filled in and so paused the queue; null when there is none. */
+	/** The form that wanted a login and so paused the queue; null when there is none. */
 	private UUID pausedBy;
 
 	/** What is being filled in now, or null. */
 	private Work current;
 
+	/** Whether this object itself is recording that an item is listed. */
+	private boolean recording;
+
 	private boolean shuttingDown;
 
 	FormFillingService(FormFiller filler, FormJobRepository jobs, ItemService itemService,
-			PhotoService photoService, MarketplaceProperties marketplaces,
+			ListingService listingService, PhotoService photoService, MarketplaceProperties marketplaces,
 			FormProperties properties, PlatformTransactionManager transactionManager, Clock clock) {
 		this.filler = filler;
 		this.jobs = jobs;
 		this.itemService = itemService;
+		this.listingService = listingService;
 		this.photoService = photoService;
 		this.marketplaces = marketplaces;
 		this.properties = properties;
@@ -118,22 +131,31 @@ class FormFillingService {
 	}
 
 	/**
-	 * @throws FormFillingException when the item does not wait to be listed there
+	 * @throws FormFillingException when the item neither waits to be listed there nor has just been
 	 */
-	FormFilling find(UUID itemId, Marketplace marketplace) {
-		FormContent content = content(itemService.get(itemId), marketplace);
+	synchronized FormFilling find(UUID itemId, Marketplace marketplace) {
+		ItemDetails item = itemService.get(itemId);
 		Optional<FormJob> job = jobs.findByItemIdAndMarketplace(itemId, marketplace);
-		return new FormFilling(properties.supports(marketplace), job.map(found -> found.statusFor(content)).orElse(null),
-				job.map(FormJob::getFailureReason).orElse(null), job.map(FormJob::getToCheck).orElse(List.of()),
+		String url = job.map(found -> url(item, found)).orElse(null);
+		// There is nothing to fill in any more once it is listed.
+		FormContent content = url != null ? null : content(item, marketplace);
+		Status status = job.map(found -> content == null ? found.getStatus() : found.statusFor(content)).orElse(null);
+		return new FormFilling(properties.supports(marketplace), status, url, job.map(FormJob::getFailureReason).orElse(null), job.map(FormJob::getToCheck).orElse(List.of()),
 				currentPause() != null);
 	}
 
-	FormOverview overview() {
-		Map<UUID, ItemDetails> approved = itemService.findAllDetails(ItemStatus.APPROVED).stream()
+	synchronized FormOverview overview() {
+		List<FormJob> all = jobs.findAllByOrderByRequestedAtAscMarketplaceAsc();
+		Map<UUID, ItemDetails> items = all.stream()
+				.map(FormJob::getItemId)
+				.distinct()
+				.map(itemService::get)
+				.filter(item -> REVIEWED.contains(item.status()))
 				.collect(Collectors.toMap(ItemDetails::id, Function.identity()));
-		List<FormOverview.Form> forms = jobs.findAllByOrderByRequestedAtAscMarketplaceAsc().stream()
-				.flatMap(job -> Stream.ofNullable(approved.get(job.getItemId()))
-						.filter(item -> FormContent.isPending(item, job.getMarketplace()))
+		List<FormOverview.Form> forms = all.stream()
+				.flatMap(job -> Stream.ofNullable(items.get(job.getItemId()))
+						.filter(item -> FormContent.isPending(item, job.getMarketplace()) || url(item, job) != null
+								|| isUnwanted(item, job))
 						.map(item -> toForm(item, job)))
 				.toList();
 
@@ -158,19 +180,48 @@ class FormFillingService {
 	}
 
 	private FormOverview.Form toForm(ItemDetails item, FormJob job) {
+		String url = url(item, job);
+		boolean pending = FormContent.isPending(item, job.getMarketplace());
 		return new FormOverview.Form(item.id(), item.draft().title(), item.price(), item.photos().getFirst().id(),
-				job.getMarketplace(), job.statusFor(content(item, job.getMarketplace())), job.getFailureReason(),
-				job.getToCheck());
+				job.getMarketplace(), url, isUnwanted(item, job),
+				pending ? job.statusFor(content(item, job.getMarketplace())) : job.getStatus(),
+				job.getFailureReason(), job.getToCheck());
 	}
 
-	/** Queues a form because the owner has just asked for it. Does nothing when it is already waiting or running. */
-	synchronized void start(UUID itemId, Marketplace marketplace) {
+	/** Whether nobody would otherwise notice that the item is still online. */
+	private static boolean isUnwanted(ItemDetails item, FormJob job) {
+		return job.isMaybePublished() && !FormContent.isPending(item, job.getMarketplace())
+				&& item.listings().stream().noneMatch(listing -> listing.marketplace() == job.getMarketplace()
+						&& listing.status() != ListingStatus.PENDING);
+	}
+
+	/** Link of the active listing, or null. */
+	private static String url(ItemDetails item, FormJob job) {
+		return item.listings().stream()
+				.filter(listing -> listing.marketplace() == job.getMarketplace()
+						&& listing.status() == ListingStatus.ACTIVE)
+				.map(ItemDetails.ListingDetails::url)
+				.findFirst()
+				.orElse(null);
+	}
+
+	/**
+	 * Queues a form because the owner has just asked for it. Does nothing when it is already waiting or running.
+	 * @param repeat whether the owner has confirmed that an earlier attempt did not publish the item
+	 */
+	synchronized void start(UUID itemId, Marketplace marketplace, boolean repeat) {
 		if (!properties.supports(marketplace)) {
 			throw new FormFillingException(Reason.FORMS_UNSUPPORTED, "Cannot fill in the form of " + marketplace);
 		}
 		FormContent content = content(itemService.get(itemId), marketplace);
 		if (!isLongEnough(content, marketplace)) {
 			throw new FormFillingException(Reason.TEXT_TOO_SHORT, "The title or description is too short for " + marketplace);
+		}
+		if (!repeat && jobs.findByItemIdAndMarketplace(itemId, marketplace)
+				.filter(job -> !job.isUnfinished() && job.isMaybePublished())
+				.isPresent()) {
+			throw new FormFillingException(Reason.MAYBE_PUBLISHED,
+					"Item " + itemId + " may already be published on " + marketplace);
 		}
 		transaction.executeWithoutResult(status -> {
 			if (!isAnythingWaiting()) {
@@ -211,11 +262,22 @@ class FormFillingService {
 		return existing.orElseGet(() -> jobs.save(new FormJob(itemId, marketplace, clock.instant())));
 	}
 
-	/** Takes a form out of the queue or, when it is being filled in, stops that and ends the process. */
+	/**
+	 * Takes a form out of the queue or, when it is being filled in, stops that and ends the process. Forgets a form that
+	 * only waited for the owner to see it.
+	 */
 	synchronized void stop(UUID itemId, Marketplace marketplace) {
+		ItemDetails item = itemService.get(itemId);
+		transaction.executeWithoutResult(status -> jobs.findByItemIdAndMarketplace(itemId, marketplace)
+				.filter(job -> url(item, job) != null || isUnwanted(item, job))
+				.ifPresent(jobs::delete));
+		stopWorking(itemId, marketplace);
+	}
+
+	private void stopWorking(UUID itemId, Marketplace marketplace) {
 		transaction.executeWithoutResult(status -> jobs.findByItemIdAndMarketplace(itemId, marketplace).ifPresent(job -> {
 			switch (job.getStatus()) {
-				case QUEUED -> jobs.delete(job);
+				case QUEUED -> takeOut(job);
 				case RUNNING -> job.stop();
 				default -> { }
 			}
@@ -223,9 +285,23 @@ class FormFillingService {
 		interrupt(itemId, marketplace);
 	}
 
-	/** The form is not needed any more. */
+	/** What an earlier attempt may have published must not be forgotten. */
+	private void takeOut(FormJob job) {
+		if (job.isMaybePublished()) {
+			job.stop();
+		}
+		else {
+			jobs.delete(job);
+		}
+	}
+
+	/** The owner has published the item or entered the missing link, so the form is not needed any more. */
 	@TransactionalEventListener
 	synchronized void forgetPublished(ListingPublished event) {
+		if (recording) {
+			// The remarks are still to be seen.
+			return;
+		}
 		transaction.executeWithoutResult(
 				status -> jobs.findByItemIdAndMarketplace(event.itemId(), event.marketplace()).ifPresent(jobs::delete));
 		interrupt(event.itemId(), event.marketplace());
@@ -234,7 +310,7 @@ class FormFillingService {
 	@TransactionalEventListener
 	synchronized void stopWithdrawn(ItemWithdrawn event) {
 		for (Marketplace marketplace : Marketplace.values()) {
-			stop(event.itemId(), marketplace);
+			stopWorking(event.itemId(), marketplace);
 		}
 	}
 
@@ -243,17 +319,20 @@ class FormFillingService {
 		pause = Pause.OWNER;
 		pausedBy = null;
 		if (current != null) {
-			stop(current.itemId(), current.marketplace());
+			stopWorking(current.itemId(), current.marketplace());
 		}
 	}
 
-	/** Goes on with the queue, beginning with the form that paused it by failing. */
+	/**
+	 * Goes on with the queue, beginning with the form that paused it by wanting a login. One that failed otherwise may have
+	 * been published just before, so only the owner can ask for it again.
+	 */
 	synchronized void resume() {
 		UUID failed = pausedBy;
 		unpause();
 		if (failed != null) {
 			change(failed, job -> {
-				if (job.getStatus() == Status.FAILED || job.getStatus() == Status.LOGIN_REQUIRED) {
+				if (job.getStatus() == Status.LOGIN_REQUIRED) {
 					job.requestAgain();
 				}
 			});
@@ -296,7 +375,8 @@ class FormFillingService {
 			FormFiller.Result result = filler.fill(toListingForm(work));
 			log.info("The {} form of item {}: {}", work.marketplace(), work.itemId(), result.outcome());
 			finish(work, job -> job.finish(Status.valueOf(result.outcome().name()), result.toCheck()),
-					result.outcome() == FormFiller.Outcome.LOGIN_REQUIRED ? Pause.LOGIN_REQUIRED : null);
+					result.outcome() == FormFiller.Outcome.LOGIN_REQUIRED ? Pause.LOGIN_REQUIRED : null,
+					result.outcome() == FormFiller.Outcome.PUBLISHED ? result.url() : null);
 		}
 		catch (AiException e) {
 			log.warn("Filling in the {} form of item {} failed: {}", work.marketplace(), work.itemId(), e.getMessage(),
@@ -305,11 +385,11 @@ class FormFillingService {
 				case RATE_LIMITED -> Pause.RATE_LIMITED;
 				case UNAVAILABLE -> Pause.UNAVAILABLE;
 				case INVALID_OUTPUT, TIMEOUT -> null;
-			});
+			}, null);
 		}
 		catch (RuntimeException e) {
 			log.error("Filling in the {} form of item {} failed unexpectedly", work.marketplace(), work.itemId(), e);
-			finish(work, job -> job.fail(FailureReason.UNAVAILABLE), null);
+			finish(work, job -> job.fail(FailureReason.UNAVAILABLE), null, null);
 		}
 	}
 
@@ -329,15 +409,18 @@ class FormFillingService {
 					return new Work(job.getId(), item.id(), job.getMarketplace(), content, Thread.currentThread());
 				}
 				// Taken back for editing. The owner can ask again after the next approval.
-				jobs.delete(job);
+				takeOut(job);
 			}
 			return null;
 		});
 		return current;
 	}
 
-	/** @param newPause null when the queue can go on */
-	private synchronized void finish(Work work, Consumer<FormJob> result, Pause newPause) {
+	/**
+	 * @param newPause null when the queue can go on
+	 * @param url of the published listing, or null
+	 */
+	private synchronized void finish(Work work, Consumer<FormJob> result, Pause newPause, String url) {
 		if (current != work) {
 			// Stopped in the meantime. The interruption was meant for the work that is over now.
 			Thread.interrupted();
@@ -351,9 +434,27 @@ class FormFillingService {
 		}
 		try {
 			change(work.jobId(), result);
+			if (url != null) {
+				record(work, url);
+			}
 		}
 		finally {
 			runNext();
+		}
+	}
+
+	/** The address comes from AI, so it can be wrong. Then the owner enters it. */
+	private void record(Work work, String url) {
+		recording = true;
+		try {
+			listingService.publish(work.itemId(), work.marketplace(), url);
+		}
+		catch (RuntimeException e) {
+			log.warn("Cannot record the {} listing of item {}: {}", work.marketplace(), work.itemId(), e.getMessage());
+			change(work.jobId(), job -> job.addRemark("Nie udało się zapisać odczytanego linku: " + url));
+		}
+		finally {
+			recording = false;
 		}
 	}
 
@@ -377,8 +478,8 @@ class FormFillingService {
 				.map(photoId -> photoService.loadScaled(work.itemId(), photoId, PHOTO_MAX_DIMENSION))
 				.toList();
 		return new ListingForm(work.marketplace(), properties.addresses().get(work.marketplace()), content.title(),
-				content.description(), content.price(), content.condition(), content.attributes(), content.categories(),
-				photos);
+				content.description(), content.price(), content.condition(), content.packageSize(), content.attributes(),
+				content.categories(), photos);
 	}
 
 	/** Interrupts the present work, which also ends its process. It is marked as stopped after the next start. */
